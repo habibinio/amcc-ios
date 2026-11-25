@@ -1,0 +1,151 @@
+# Builds the AMCC member app and runs its unit tests on an iPhone simulator.
+# This is the app's only build path today (no Mac in the loop): every push
+# and pull request compiles the whole app from scratch on GitHub's macOS
+# runner.
+#
+# Signing: none. Simulator builds need no Apple account. Shipping to
+# TestFlight needs a separate job with signing secrets, added once the
+# Apple Developer account and bundle id exist.
+
+name: iOS
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and unit-test (iPhone simulator)
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      # Pinned Xcode. If a runner image ever drops this version the job warns
+      # and uses the image's default instead of failing outright; bump it here.
+      XCODE_VERSION: "16.4"
+      PROJECT: AMCC.xcodeproj
+      SCHEME: AMCC
+      DERIVED_DATA: build/DerivedData
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Select Xcode ${{ env.XCODE_VERSION }}
+        run: |
+          if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          else
+            echo "::warning::Xcode ${XCODE_VERSION} is not on this runner image. Using the default. Installed:"
+            ls -d /Applications/Xcode*.app || true
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      # Optional. The unit tests never touch the server. With the two repo
+      # secrets set, the built app can sign in; without them it builds and
+      # says on launch that it has no server settings. Only the PUBLIC anon
+      # key belongs here, never service_role.
+      - name: Write server settings (optional)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
+            # xcconfig reads "//" as a comment; the app accepts a bare host.
+            host="${SUPABASE_URL#https://}"
+            host="${host%/}"
+            printf 'SUPABASE_URL = %s\nSUPABASE_ANON_KEY = %s\n' "$host" "$SUPABASE_ANON_KEY" > Config/Config.local.xcconfig
+            echo "Server settings written from repository secrets."
+          else
+            : > Config/Config.local.xcconfig
+            echo "No server secrets set; building without server settings."
+          fi
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ runner.os }}-xcode${{ env.XCODE_VERSION }}-${{ hashFiles('project.yml') }}
+          restore-keys: |
+            spm-${{ runner.os }}-xcode${{ env.XCODE_VERSION }}-
+
+      - name: Resolve Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -clonedSourcePackagesDirPath .spm
+
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          # Newest iOS runtime (17 or later) that has an iPhone, so the job
+          # does not depend on one device name existing on the image.
+          xcrun simctl list devices available -j > devices.json
+          udid=$(jq -r '
+            [ .devices | to_entries[]
+              | select(.key | test("SimRuntime\\.iOS-"))
+              | (.key | capture("iOS-(?<maj>[0-9]+)-(?<min>[0-9]+)")) as $v
+              | .value[]
+              | select(.name | startswith("iPhone"))
+              | {udid, name, maj: ($v.maj | tonumber), min: ($v.min | tonumber)} ]
+            | map(select(.maj >= 17))
+            | sort_by([.maj, .min])
+            | last
+            | .udid // empty' devices.json)
+          if [ -z "$udid" ]; then
+            echo "::error::No iPhone simulator with iOS 17 or later on this runner."
+            xcrun simctl list devices available
+            exit 1
+          fi
+          name=$(jq -r --arg u "$udid" '[.devices[][] | select(.udid == $u)][0].name' devices.json)
+          echo "Using $name ($udid)"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath "$DERIVED_DATA" \
+            -clonedSourcePackagesDirPath .spm \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath "$DERIVED_DATA" \
+            -clonedSourcePackagesDirPath .spm \
+            -resultBundlePath build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestResults
+          path: build/TestResults.xcresult
+          if-no-files-found: ignore

@@ -1,0 +1,17 @@
+// Copy this file to Config.local.xcconfig (same folder) and fill in both values.
+// Config.local.xcconfig is gitignored.
+//
+// Only the PUBLIC anon key belongs here. The app ships to members' phones, so
+// anything in it can be read by anyone. Row Level Security on the server is
+// what keeps each member to their own record. Never put a service_role or
+// sb_secret_ key here: the app refuses to start with one.
+//
+// xcconfig reads "//" as the start of a comment, so either write the URL with
+// "$()" between the slashes (it expands to nothing at build time) or leave the
+// scheme off. Both of these work:
+//
+//   SUPABASE_URL = https:/$()/your-project-ref.supabase.co
+//   SUPABASE_URL = your-project-ref.supabase.co
+
+SUPABASE_URL = https:/$()/your-project-ref.supabase.co
+SUPABASE_ANON_KEY = your-public-anon-key
