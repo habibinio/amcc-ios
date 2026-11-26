@@ -80,7 +80,7 @@ page, or `gh run download <run-id> -n screenshots`.
 
 The pictures come from demo mode: the real screens on SAMPLE data ("Sample
 Member", "Sample Partner", "Sample Child", card 1234 5678), with a red
-"Sample data" tag over the status bar and the clock fixed at Tuesday 5:30pm.
+"Sample data" tag at the top right and the clock fixed at Tuesday 5:30pm.
 It talks to no server. It exists only in Debug builds, and only starts from
 launch arguments, which an installed app never receives:
 

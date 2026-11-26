@@ -1,10 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// The red "Sample data" tag over the status bar in demo mode. It lives in a
-/// small window of its own above everything, so sheets and dialogs cannot
-/// cover it and no screenshot of the demo can pass for a real member's.
-/// The window takes no touches.
+/// The red "Sample data" tag at the top right in demo mode, just under the
+/// status bar's icons (the system draws the status bar above every app
+/// window, so the tag cannot sit on it). It lives in a small window of its
+/// own above the app, so sheets and dialogs cannot cover it and no screenshot
+/// of the demo can pass for a real member's. The window takes no touches.
 @MainActor
 enum SampleDataMarker {
     private static var window: UIWindow?
@@ -19,12 +20,15 @@ enum SampleDataMarker {
         host.safeAreaRegions = []
         let size = host.sizeThatFits(in: CGSize(width: 240, height: 60))
 
-        // Centred on the status bar's row, over its right-hand icons.
-        let safeTop = scene.windows.first?.safeAreaInsets.top ?? 0
-        let barHeight = max(safeTop, scene.statusBarManager?.statusBarFrame.height ?? 20)
+        // Phones with a notch or Dynamic Island have a gap between the status
+        // bar's icons and the top of the app's safe area: the tag sits in it.
+        // Older phones (iPhone SE) have none, so it goes just inside the safe
+        // area, in the space above each screen's title.
+        let safeTop = scene.windows.first?.safeAreaInsets.top ?? 20
+        let top = safeTop >= 44 ? safeTop - size.height + 10 : safeTop + 1
         let marker = UIWindow(windowScene: scene)
-        marker.frame = CGRect(x: scene.screen.bounds.width - size.width - 12,
-                              y: max(0, (barHeight - size.height) / 2),
+        marker.frame = CGRect(x: scene.screen.bounds.width - size.width - 16,
+                              y: top,
                               width: size.width,
                               height: size.height)
         marker.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.statusBar.rawValue + 1)
@@ -39,13 +43,15 @@ enum SampleDataMarker {
 private struct SampleDataTag: View {
     var body: some View {
         Text("Sample data")
-            .font(.system(size: 10.5, weight: .heavy))
+            .font(.system(size: 10, weight: .heavy))
             .tracking(0.8)
             .textCase(.uppercase)
             .foregroundStyle(.white)
             .padding(.horizontal, 7)
-            .padding(.vertical, 3)
+            .padding(.vertical, 2.5)
             .background(Theme.live, in: Capsule())
+            // White edge so it still shows on the red "no connection" bar.
+            .overlay(Capsule().strokeBorder(Color.white, lineWidth: 1))
             .fixedSize()
             .ignoresSafeArea()
             .accessibilityIdentifier("sample-data-marker")

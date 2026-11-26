@@ -133,6 +133,9 @@ jobs:
           echo "Main device: $name ($udid)"
           if [ -n "$se_udid" ]; then
             echo "Small-screen device: $se_name ($se_udid)"
+            # Start booting it now, so it is ready by the time its tour runs
+            # (a cold one sat for minutes before its first test).
+            xcrun simctl boot "$se_udid" > /dev/null 2>&1 &
           else
             echo "::notice::No iPhone SE simulator on this runtime; skipping the small-screen set."
           fi
@@ -169,69 +172,46 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       # The screen tour (UITests/ScreenTour.swift) launches the app with
-      # -AMCCDemo YES and photographs every screen. It runs three times: phone
-      # in light mode (recorded as a video), in dark mode, and a short tour on
-      # an iPhone SE. Each PNG is saved twice: as a test attachment in the
-      # result bundle, and straight into build/screens-direct as a fallback.
+      # -AMCCDemo YES and photographs every screen, with the phone in light
+      # mode (recorded as a video) and then in dark mode. Each PNG is saved
+      # twice: as a test attachment in the result bundle, and straight into
+      # build/screens-direct as a fallback. Helpers: .github/ci-tour.sh.
       - name: Run the screen tour
+        timeout-minutes: 25
         env:
           UDID: ${{ steps.sim.outputs.udid }}
-          SE_UDID: ${{ steps.sim.outputs.se_udid }}
         run: |
-          mkdir -p build/screens-direct
-          simctl=$(xcrun -f simctl)
-
-          prepare_device() {
-            "$simctl" bootstatus "$1" -b > /dev/null
-            # No "slide to type" tip over the first keyboard.
-            "$simctl" spawn "$1" defaults write com.apple.keyboard.preferences \
-              DidShowContinuousPathIntroduction -bool true || true
-            # A tidy status bar whose clock matches the demo's (5:30pm).
-            "$simctl" status_bar "$1" override --time "5:30" \
-              --dataNetwork wifi --wifiMode active --wifiBars 3 \
-              --cellularMode active --cellularBars 4 \
-              --batteryState charged --batteryLevel 100 || true
-          }
-
-          # tour <device> <appearance> <tour> <name tag> <result bundle>
-          tour() {
-            "$simctl" ui "$1" appearance "$2"
-            TEST_RUNNER_AMCC_APPEARANCE="$2" \
-            TEST_RUNNER_AMCC_TOUR="$3" \
-            TEST_RUNNER_AMCC_DEVICE_TAG="$4" \
-            TEST_RUNNER_AMCC_SCREENSHOT_DIR="$PWD/build/screens-direct" \
-            xcodebuild test-without-building \
-              -project "$PROJECT" -scheme "$SCHEME" \
-              -configuration Debug \
-              -destination "id=$1" \
-              -derivedDataPath "$DERIVED_DATA" \
-              -clonedSourcePackagesDirPath .spm \
-              -only-testing:AMCCUITests \
-              -resultBundlePath "$5" \
-              CODE_SIGNING_ALLOWED=NO
-          }
-
+          source .github/ci-tour.sh
           status=0
-          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
           prepare_device "$UDID"
 
           "$simctl" io "$UDID" recordVideo --codec=h264 --force build/walkthrough.mp4 > build/record.log 2>&1 &
           recorder=$!
           sleep 3
           tour "$UDID" light full "" build/UI-light.xcresult || status=1
+          # SIGINT makes simctl finish the file; give it 30 s, then stop it.
           kill -INT "$recorder" 2> /dev/null || true
-          wait "$recorder" 2> /dev/null || true
+          for i in $(seq 30); do kill -0 "$recorder" 2> /dev/null || break; sleep 1; done
+          kill -TERM "$recorder" 2> /dev/null || true
           cat build/record.log || true
 
           tour "$UDID" dark full "" build/UI-dark.xcresult || status=1
           "$simctl" ui "$UDID" appearance light
-
-          if [ -n "$SE_UDID" ]; then
-            prepare_device "$SE_UDID"
-            tour "$SE_UDID" light short se build/UI-se.xcresult || status=1
-            "$simctl" shutdown "$SE_UDID" || true
-          fi
           exit $status
+
+      # A shorter tour on an iPhone SE, for the small screen. An extra: it is
+      # time-boxed and cannot fail the job.
+      - name: Run the small-screen tour (iPhone SE)
+        if: steps.sim.outputs.se_udid != ''
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          SE_UDID: ${{ steps.sim.outputs.se_udid }}
+        run: |
+          source .github/ci-tour.sh
+          prepare_device "$SE_UDID"
+          tour "$SE_UDID" light short se build/UI-se.xcresult
+          "$simctl" shutdown "$SE_UDID" || true
 
       # xcresulttool (Xcode 16) exports each attachment as <uuid>.png plus a
       # manifest.json; the manifest's suggestedHumanReadableName is the

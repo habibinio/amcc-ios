@@ -13,7 +13,7 @@ import Foundation
 ///
 /// DemoService answers instead of Supabase: no network, no real account.
 /// It keeps its own saved card and notice state, so it never touches a real
-/// member's, and a "Sample data" tag sits over the status bar the whole time.
+/// member's, and a red "Sample data" tag sits at the top right the whole time.
 struct DemoLaunch: Equatable {
     enum Screen: String, CaseIterable {
         case home, signIn, notLinked, offline, noCard

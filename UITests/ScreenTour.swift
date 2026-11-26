@@ -83,7 +83,7 @@ final class ScreenTour: XCTestCase {
         shot("11-card")
         if !isShortTour {
             buttonStarting("Everyone on this card").tap()
-            app.swipeUp()
+            app.swipeUp(velocity: .slow)
             shot("12-card-family")
             openSheet(buttonContaining("Sample Child"))
             shot("13-household-sheet")
