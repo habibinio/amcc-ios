@@ -13,10 +13,14 @@
 
 name: iOS
 
+# A run takes 25-40 minutes of macOS time (counted 10x on a private repo's
+# free minutes), so pushes that only change Markdown do not start one.
 on:
   push:
     branches: [main, master]
+    paths-ignore: ["**.md"]
   pull_request:
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 permissions:
@@ -133,9 +137,6 @@ jobs:
           echo "Main device: $name ($udid)"
           if [ -n "$se_udid" ]; then
             echo "Small-screen device: $se_name ($se_udid)"
-            # Start booting it now, so it is ready by the time its tour runs
-            # (a cold one sat for minutes before its first test).
-            xcrun simctl boot "$se_udid" > /dev/null 2>&1 &
           else
             echo "::notice::No iPhone SE simulator on this runtime; skipping the small-screen set."
           fi
@@ -296,6 +297,7 @@ jobs:
           mkdir -p build/appetize build/appetize-check
           ditto "$app" build/appetize/AMCC.app
           rm -rf build/appetize/AMCC.app/PlugIns/*.xctest
+          rmdir build/appetize/AMCC.app/PlugIns 2> /dev/null || true
           (cd build/appetize && zip -qry ../AMCC-simulator.zip AMCC.app)
 
           echo "Zip: $(du -h build/AMCC-simulator.zip | cut -f1)"

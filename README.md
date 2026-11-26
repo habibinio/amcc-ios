@@ -76,7 +76,9 @@ To have the CI-built app able to sign in, add two repository secrets,
 Every CI run also photographs every screen and uploads them as the
 **screenshots** artifact (light, dark, and a small set on an iPhone SE), plus
 a **walkthrough-video** of the light-mode tour. Download them from the run's
-page, or `gh run download <run-id> -n screenshots`.
+page, or `gh run download <run-id> -n screenshots`. A full run takes 25-40
+minutes of macOS time, which a private repo's free minutes count 10x, so
+pushes that only touch Markdown files skip it.
 
 The pictures come from demo mode: the real screens on SAMPLE data ("Sample
 Member", "Sample Partner", "Sample Child", card 1234 5678), with a red

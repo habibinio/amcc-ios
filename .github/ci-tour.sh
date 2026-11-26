@@ -10,17 +10,21 @@ mkdir -p build/screens-direct
 # whose clock matches the demo's (5:30pm), and one launch of the app first so
 # the tour's first launch is not a cold one (a cold launch timed out once).
 prepare_device() {
+  echo "$(date -u +%T) booting $1"
   "$simctl" bootstatus "$1" -b > /dev/null
+  echo "$(date -u +%T) booted; status bar and keyboard settings"
   "$simctl" spawn "$1" defaults write com.apple.keyboard.preferences \
     DidShowContinuousPathIntroduction -bool true || true
   "$simctl" status_bar "$1" override --time "5:30" \
     --dataNetwork wifi --wifiMode active --wifiBars 3 \
     --cellularMode active --cellularBars 4 \
     --batteryState charged --batteryLevel 100 || true
+  echo "$(date -u +%T) warm-up launch"
   "$simctl" install "$1" "$app_path"
   "$simctl" launch "$1" org.amcc.member -AMCCDemo YES > /dev/null || true
   sleep 10
   "$simctl" terminate "$1" org.amcc.member || true
+  echo "$(date -u +%T) device ready"
 }
 
 # tour <udid> <appearance> <tour> <name tag> <result bundle>
