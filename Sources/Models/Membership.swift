@@ -91,8 +91,14 @@ struct MembershipSnapshot: Codable, Equatable {
     var balance: Double
     /// The household's status, else the member's: active / expired / pending / suspended.
     var status: String
-    /// Everyone else on the household. Not saved with the offline card.
+    /// Everyone else on the household. Saved with the offline card too.
     var others: [HouseholdPerson]
+    /// True when `others` is the real household. Nil only in a card saved by
+    /// an older version of the app, which left the household off: then the
+    /// screens say less (no head count) rather than "1 person".
+    var householdKnown: Bool?
+
+    var knowsHousehold: Bool { householdKnown == true }
 
     /// Mirrors the web app's loadMe(): the household's plan, expiry and status
     /// win over the member's own; the balance is always the member's.
@@ -118,7 +124,8 @@ struct MembershipSnapshot: Codable, Equatable {
             expiry: CalendarDay(iso: nonEmpty(household?.expiry) ?? member.expiry),
             balance: member.balance?.value ?? 0,
             status: nonEmpty(household?.status) ?? member.status ?? "",
-            others: others)
+            others: others,
+            householdKnown: true)
     }
 
     /// The plan to look up: the household's, else the member's own.
@@ -126,13 +133,10 @@ struct MembershipSnapshot: Codable, Equatable {
         nonEmpty(household?.planID) ?? nonEmpty(member.planID)
     }
 
-    /// The copy kept on the phone: only what is printed on the card plus the
-    /// last-known standing. The desk never trusts it; it looks the number up live.
-    var offlineCopy: MembershipSnapshot {
-        var copy = self
-        copy.others = []
-        return copy
-    }
+    /// The copy kept on the phone: the card, who is on it, and the last-known
+    /// standing, so the saved card reads the same as the live one. The desk
+    /// never trusts it; it looks the number up live.
+    var offlineCopy: MembershipSnapshot { self }
 
     // MARK: - What the screens print
 
@@ -142,9 +146,11 @@ struct MembershipSnapshot: Codable, Equatable {
 
     var peopleCount: Int { 1 + others.count }
 
-    /// Under the name on the card: "Family · 4 people".
+    /// Under the name on the card: "Family · 4 people" (just "Family" when an
+    /// older saved card does not know the household).
     var cardPlanLine: String {
-        "\(planShortName) · \(peopleCount) \(peopleCount == 1 ? "person" : "people")"
+        guard knowsHousehold else { return planShortName }
+        return "\(planShortName) · \(peopleCount) \(peopleCount == 1 ? "person" : "people")"
     }
 
     func isExpired(today: CalendarDay) -> Bool {
@@ -182,15 +188,18 @@ struct MembershipSnapshot: Codable, Equatable {
         balance > 0 ? DateText.money(balance) + " owed" : "Nothing owed"
     }
 
-    /// "2 of 4", or "3 people" when the plan has no limit.
-    var householdCountText: String {
+    /// "2 of 4", or "3 people" when the plan has no limit; nil when an older
+    /// saved card does not know the household.
+    var householdCountText: String? {
+        guard knowsHousehold else { return nil }
         if let seats = plan?.seats { return "\(peopleCount) of \(seats)" }
         return "\(peopleCount) \(peopleCount == 1 ? "person" : "people")"
     }
 
-    /// The last row of the household list. Nil when there is no plan.
+    /// The last row of the household list. Nil when there is no plan, or
+    /// when an older saved card does not know the household.
     var addPersonRow: (title: String, detail: String)? {
-        guard let plan else { return nil }
+        guard let plan, knowsHousehold else { return nil }
         guard let seats = plan.seats else { return ("Add someone", "No limit on this plan") }
         if peopleCount >= seats {
             return ("Your card is full", "Your plan covers \(seats) — change plan for more")

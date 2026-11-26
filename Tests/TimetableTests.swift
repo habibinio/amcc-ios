@@ -67,6 +67,8 @@ final class TimetableTests: XCTestCase {
         XCTAssertEqual(Timetable.hours[mon].count, 2, "weekdays close in the afternoon and reopen")
         XCTAssertEqual(Timetable.hoursText(weekday: mon), "10:00am – 2:00pm, 5:00pm – 9:00pm")
         XCTAssertEqual(Timetable.hoursText(weekday: sun), "12:00pm – 6:00pm")
+        XCTAssertEqual(Timetable.hoursBlocks(weekday: mon), ["10:00am – 2:00pm", "5:00pm – 9:00pm"])
+        XCTAssertEqual(Timetable.hoursBlocks(weekday: sun), ["12:00pm – 6:00pm"])
     }
 
     func testOpenStatus() {

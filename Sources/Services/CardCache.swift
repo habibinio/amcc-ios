@@ -1,9 +1,9 @@
 import Foundation
 
 /// The member's own card, kept on the phone so it still shows, and still
-/// scans, in a corridor with no signal. Only what is printed on the card plus
-/// the last-known standing. Removed on sign-out: a shared phone must not keep
-/// someone's card.
+/// scans, in a corridor with no signal: the card, who is on it (names and
+/// status only) and the last-known standing. Removed on sign-out: a shared
+/// phone must not keep someone's card.
 struct CardCache {
     /// Demo mode uses a file of its own.
     var fileName = "my-card.json"

@@ -17,13 +17,19 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Masthead("Al-Madinah", subtitle: "Community Center · Toledo") {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(DateText.longDate(now))
-                                .font(Fonts.serif(16.5, relativeTo: .body))
-                                .foregroundStyle(Theme.ink)
+                            // "Tuesday, November 24", or "Tue, Nov 24" when the
+                            // long form and the chip do not fit on one line.
+                            ViewThatFits(in: .horizontal) {
+                                Text(DateText.longDate(now)).lineLimit(1)
+                                Text(DateText.shortDate(now)).lineLimit(1)
+                            }
+                            .font(Fonts.serif(16.5, relativeTo: .body))
+                            .foregroundStyle(Theme.ink)
                             Spacer(minLength: 0)
                             Chip(text: open.text,
                                  foreground: open.isOpen ? Theme.open : Theme.inkSoft,
                                  background: open.isOpen ? Theme.openWash : Theme.paper)
+                                .fixedSize()
                         }
                         .padding(.top, 12)
                         .overlay(alignment: .top) {
@@ -59,6 +65,7 @@ struct HomeView: View {
                 .padding(.bottom, 24)
             }
             .refreshable { await model.refresh() }
+            .statusBarBackdrop()
         }
         .background(Theme.card)
         .sheet(item: $detail) { session in

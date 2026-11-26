@@ -96,6 +96,7 @@ final class DateTextTests: XCTestCase {
         let date = try XCTUnwrap(utc.date(from: DateComponents(year: 2026, month: 11, day: 25, hour: 20, minute: 42)))
         XCTAssertEqual(DateText.clock(date), "3:42 PM")
         XCTAssertEqual(DateText.longDate(date), "Wednesday, November 25")
+        XCTAssertEqual(DateText.shortDate(date), "Wed, Nov 25", "Home's header on a small phone")
     }
 
     func testCentreClock() throws {

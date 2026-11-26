@@ -203,14 +203,32 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(summary.priceText, "$10/day")
     }
 
-    func testOfflineCopyDropsTheHouseholdAndRoundTrips() throws {
+    func testOfflineCopyKeepsTheHouseholdAndRoundTrips() throws {
         let s = try familySnapshot()
         let copy = s.offlineCopy
-        XCTAssertTrue(copy.others.isEmpty)
+        XCTAssertEqual(copy.others, s.others, "the saved card reads the same as the live one")
         XCTAssertEqual(copy.cardCode, s.cardCode)
         let decoded = try JSONDecoder().decode(MembershipSnapshot.self,
                                                from: JSONEncoder().encode(copy))
         XCTAssertEqual(decoded, copy)
+        XCTAssertEqual(decoded.cardPlanLine, "Family · 2 people")
+        XCTAssertEqual(decoded.householdCountText, "2 of 4")
+    }
+
+    /// A card saved by the first version of the app has no household in it
+    /// (and no householdKnown key): it must not claim "1 person" or "1 of 4".
+    func testOlderSavedCardSaysLessAboutTheHousehold() throws {
+        var old = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(try familySnapshot())) as? [String: Any] ?? [:]
+        old["others"] = [Any]()
+        old.removeValue(forKey: "householdKnown")
+        let s = try JSONDecoder().decode(MembershipSnapshot.self,
+                                         from: JSONSerialization.data(withJSONObject: old))
+        XCTAssertNil(s.householdKnown)
+        XCTAssertEqual(s.cardPlanLine, "Family")
+        XCTAssertNil(s.householdCountText)
+        XCTAssertNil(s.addPersonRow)
+        XCTAssertEqual(s.cardNumberText, "3000 0142", "the card itself still shows")
     }
 
     func testOwnLineWithoutACardShowsStatus() throws {

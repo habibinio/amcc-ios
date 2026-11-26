@@ -62,23 +62,29 @@ server settings.
 ## Building on GitHub Actions
 
 Push the folder as its own repository (this folder is the repository root).
-`.github/workflows/ios.yml` runs on every push to `main`/`master`, every pull
-request, and on demand. On a macOS runner it pins Xcode 16.4 (warns and uses
-the image default if that version is gone), installs XcodeGen, generates the
-project, builds, and runs the unit tests on the newest available iPhone
-simulator. No signing and no Apple account are involved.
+`.github/workflows/ios.yml` runs on every push to `main`/`master` and every
+pull request (Markdown-only changes excepted). On a macOS runner it pins Xcode
+16.4 (warns and uses the image default if that version is gone), installs
+XcodeGen, generates the project, builds, and runs the unit tests on the newest
+available iPhone simulator: about 8-10 minutes. No signing and no Apple
+account are involved. Screenshots and Appetize are a separate, on-demand run
+(below), because macOS minutes count 10x on a private repo.
 
 To have the CI-built app able to sign in, add two repository secrets,
 `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The tests do not need them.
 
 ## Screenshots and demo mode
 
-Every CI run also photographs every screen and uploads them as the
-**screenshots** artifact (light, dark, and a small set on an iPhone SE), plus
-a **walkthrough-video** of the light-mode tour. Download them from the run's
-page, or `gh run download <run-id> -n screenshots`. A full run takes 25-40
-minutes of macOS time, which a private repo's free minutes count 10x, so
-pushes that only touch Markdown files skip it.
+The photo run happens only when asked for: GitHub → Actions → iOS → Run
+workflow, or `gh workflow run ios.yml` (add `-f small_phone=true`,
+`-f video=true` or `-f appetize=false`). It builds, tests, photographs every
+screen on a current iPhone (plus a short set on an iPhone SE if asked) and
+uploads them as the **screenshots** artifact, with a **walkthrough-video** if
+asked, then publishes the build to Appetize. Download the pictures from the
+run's page, or `gh run download <run-id> -n screenshots`.
+
+The app is light-only on purpose (`UIUserInterfaceStyle` is Light in
+Info.plist), so there is no dark set.
 
 The pictures come from demo mode: the real screens on SAMPLE data ("Sample
 Member", "Sample Partner", "Sample Child", card 1234 5678), with a red
@@ -95,7 +101,7 @@ launch arguments, which an installed app never receives:
 ## Trying it in a browser (Appetize)
 
 - Add the repository secret `APPETIZE_API_TOKEN` (appetize.io → Organization → API Token); without it the upload step is skipped.
-- Each push to `main` uploads the simulator build; the first creates the Appetize app, later ones update it, so the link stays the same.
+- Each photo run uploads the simulator build; the first created the Appetize app, later ones update it, so the link stays the same.
 - The links, demo mode first, are in the run's summary on GitHub (Actions → the run → Summary).
 - The app's key can be pinned with the repository variable `APPETIZE_PUBLIC_KEY`; without it CI finds the app by its bundle id.
 - Appetize's free plan has a monthly limit on streaming minutes; a session counts while the phone is on screen.
@@ -125,6 +131,8 @@ Package Manager.
   America/New_York whatever the phone's time zone.
 - **The timetable and notices are built in**, as in the web app. Notices are
   sample copy there too; both should move to a table when the centre wants to
-  post its own.
+  post its own. Unlike the web app, a notice about a one-off event is hidden
+  once its day has passed, and a notice looks new (gold edge, red dot, tab
+  count) only in its first 14 days, until opened.
 - Not yet ported: the web app's class sign-up ("Register" / "Going"), which
   is kept only on the phone in the web app as well, and swipe between tabs.

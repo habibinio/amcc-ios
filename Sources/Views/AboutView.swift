@@ -29,10 +29,15 @@ struct AboutView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Theme.ink)
                             Spacer(minLength: 12)
-                            Text(Timetable.hoursText(weekday: weekday))
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(Theme.inkSoft)
-                                .multilineTextAlignment(.trailing)
+                            // One opening block per line: weekdays (open twice)
+                            // take two lines each, weekends one.
+                            VStack(alignment: .trailing, spacing: 3) {
+                                ForEach(Timetable.hoursBlocks(weekday: weekday), id: \.self) { block in
+                                    Text(block)
+                                }
+                            }
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(Theme.inkSoft)
                         }
                         .padding(.vertical, 9)
                         .overlay(alignment: .bottom) {

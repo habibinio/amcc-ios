@@ -191,6 +191,20 @@ struct AccountRow: View {
     }
 }
 
+extension View {
+    /// The tabs have no navigation bar, so nothing stopped scrolled content
+    /// from running under the clock and battery. This puts the page colour
+    /// behind the status bar, as a navigation bar's background would.
+    /// Apply it to a ScrollView that reaches the top of the screen.
+    func statusBarBackdrop() -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear
+                .frame(height: 0)
+                .background(Theme.card, ignoresSafeAreaEdges: .top)
+        }
+    }
+}
+
 /// The red bar across the top when there is no signal.
 struct OfflineBar: View {
     var body: some View {

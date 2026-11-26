@@ -23,7 +23,13 @@ final class NoticeReadStore {
         defaults.set(Array(readIDs).sorted(), forKey: Self.key)
     }
 
-    var unreadCount: Int {
-        NoticeBoard.all.filter { !readIDs.contains($0.id) }.count
+    /// Whether a notice gets the "new" look: recent and not opened yet.
+    func isUnread(_ notice: Notice, today: CalendarDay) -> Bool {
+        notice.isNew(today: today) && !isRead(notice)
+    }
+
+    /// The count on the Notices tab: shown notices that still look new.
+    func unreadCount(today: CalendarDay) -> Int {
+        NoticeBoard.current(today: today).filter { isUnread($0, today: today) }.count
     }
 }

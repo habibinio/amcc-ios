@@ -13,16 +13,21 @@ struct CardView: View {
         NavigationStack {
             TimelineView(.everyMinute) { context in
                 let today = CentreClock(date: AppClock.now(context.date)).today
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Masthead("Your card")
-                        if let membership = model.membership {
-                            content(membership, today: today)
+                GeometryReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Masthead("Your card")
+                            if let membership = model.membership {
+                                // A short screen (iPhone SE) gets a smaller QR
+                                // so the scanning hint shows without scrolling.
+                                content(membership, today: today, compact: proxy.size.height < 640)
+                            }
                         }
+                        .padding(.bottom, 24)
                     }
-                    .padding(.bottom, 24)
+                    .refreshable { await model.refresh() }
+                    .statusBarBackdrop()
                 }
-                .refreshable { await model.refresh() }
             }
             .background(Theme.card)
             .toolbar(.hidden, for: .navigationBar)
@@ -45,10 +50,11 @@ struct CardView: View {
     }
 
     @ViewBuilder
-    private func content(_ m: MembershipSnapshot, today: CalendarDay) -> some View {
+    private func content(_ m: MembershipSnapshot, today: CalendarDay, compact: Bool) -> some View {
         MemberCardPanel(membership: m,
                         cardRequest: model.cardRequest,
                         canRequestNumber: !model.showingSavedCard,
+                        qrSize: compact ? 176 : 216,
                         requestNumber: { Task { await model.requestCardNumber() } })
             .padding(.horizontal, 8)
             .padding(.top, 16)
@@ -72,7 +78,9 @@ struct CardView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                 Spacer(minLength: 0)
-                CapsLabel(m.householdCountText)
+                if let count = m.householdCountText {
+                    CapsLabel(count)
+                }
                 Image(systemName: "chevron.down")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.inkFaint)
@@ -145,6 +153,7 @@ private struct MemberCardPanel: View {
     let membership: MembershipSnapshot
     let cardRequest: AppModel.CardRequest
     let canRequestNumber: Bool
+    let qrSize: CGFloat
     let requestNumber: () -> Void
 
     var body: some View {
@@ -168,7 +177,7 @@ private struct MemberCardPanel: View {
 
             if let code = membership.cardCode {
                 QRCodeView(text: code)
-                    .frame(maxWidth: 216)
+                    .frame(maxWidth: qrSize)
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .frame(maxWidth: .infinity)
@@ -177,9 +186,7 @@ private struct MemberCardPanel: View {
 
             CapsLabel("Member number", color: Color(hex: 0xA6B9C9), tracking: 1.6)
                 .padding(.bottom, 5)
-            Text(membership.cardNumberText)
-                .font(Fonts.mono(20.5))
-                .tracking(2.6)
+            numberText
                 .foregroundStyle(Theme.onNavy)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 15)
@@ -211,6 +218,14 @@ private struct MemberCardPanel: View {
                 .strokeBorder(Theme.gold.opacity(0.16), lineWidth: 1)
         }
         .shadow(color: Color(hex: 0x0C2233).opacity(0.35), radius: 18, y: 14)
+    }
+
+    /// The number in the spaced number face; "No card yet" in plain text.
+    private var numberText: Text {
+        if membership.cardCode == nil {
+            return Text(membership.cardNumberText).font(.body.weight(.semibold))
+        }
+        return Text(membership.cardNumberText).font(Fonts.mono(20.5)).tracking(2.6)
     }
 
     private var requestLabel: String {

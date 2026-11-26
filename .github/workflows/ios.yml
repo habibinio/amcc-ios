@@ -1,11 +1,12 @@
-# Builds the AMCC member app, runs its unit tests, then walks every screen in
-# demo mode (sample data, no network) and keeps a screenshot of each, so the
-# app can be reviewed with no Mac in the loop. Then it publishes the same
-# simulator build to Appetize, to try the app in a browser.
+# Builds the AMCC member app and runs its unit tests on an iPhone simulator.
+# That is all a push or pull request does (about 8-10 minutes of macOS time).
 #
-# Artifacts on every run:
-#   screenshots        every screen, light and dark, plus a small-iPhone set
-#   walkthrough-video  the light-mode tour as a screen recording
+# The photo run is on demand only (Actions > iOS > Run workflow, or
+# `gh workflow run ios.yml`): it also walks every screen in demo mode (sample
+# data, no network), keeps a screenshot of each, and publishes the same
+# simulator build to Appetize so the app can be tried in a browser.
+#   screenshots        every screen on a current iPhone (+ an iPhone SE set)
+#   walkthrough-video  the tour as a screen recording, when asked for
 #
 # Signing: none. Simulator builds need no Apple account. Shipping to
 # TestFlight needs a separate job with signing secrets, added once the
@@ -13,8 +14,8 @@
 
 name: iOS
 
-# A run takes 25-40 minutes of macOS time (counted 10x on a private repo's
-# free minutes), so pushes that only change Markdown do not start one.
+# macOS minutes count 10x on a private repo's free minutes, so pushes that
+# only change Markdown do not start a run at all.
 on:
   push:
     branches: [main, master]
@@ -22,17 +23,32 @@ on:
   pull_request:
     paths-ignore: ["**.md"]
   workflow_dispatch:
+    inputs:
+      small_phone:
+        description: "Also photograph an iPhone SE (adds about 5 minutes)"
+        type: boolean
+        default: false
+      video:
+        description: "Record the tour as a video"
+        type: boolean
+        default: false
+      appetize:
+        description: "Upload the build to Appetize"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
+# A new push cancels the previous push run; a photo run is never cancelled
+# by a push (different group).
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   build-and-test:
-    name: Build, test, screenshots (iPhone simulator)
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Build, test, screenshots, Appetize' || 'Build and unit-test' }}
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -42,6 +58,8 @@ jobs:
       PROJECT: AMCC.xcodeproj
       SCHEME: AMCC
       DERIVED_DATA: build/DerivedData
+      # True only for the on-demand photo run.
+      PHOTO_RUN: ${{ github.event_name == 'workflow_dispatch' }}
 
     steps:
       - name: Check out
@@ -172,38 +190,42 @@ jobs:
             -resultBundlePath build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO
 
-      # The screen tour (UITests/ScreenTour.swift) launches the app with
-      # -AMCCDemo YES and photographs every screen, with the phone in light
-      # mode (recorded as a video) and then in dark mode. Each PNG is saved
-      # twice: as a test attachment in the result bundle, and straight into
+      # Photo run only from here on. The screen tour (UITests/ScreenTour.swift)
+      # launches the app with -AMCCDemo YES and photographs every screen. The
+      # app is light-only, so there is one pass. Each PNG is saved twice: as a
+      # test attachment in the result bundle, and straight into
       # build/screens-direct as a fallback. Helpers: .github/ci-tour.sh.
       - name: Run the screen tour
+        if: env.PHOTO_RUN == 'true'
         timeout-minutes: 25
         env:
           UDID: ${{ steps.sim.outputs.udid }}
+          RECORD_VIDEO: ${{ inputs.video }}
         run: |
           source .github/ci-tour.sh
           status=0
           prepare_device "$UDID"
 
-          "$simctl" io "$UDID" recordVideo --codec=h264 --force build/walkthrough.mp4 > build/record.log 2>&1 &
-          recorder=$!
-          sleep 3
-          tour "$UDID" light full "" build/UI-light.xcresult || status=1
-          # SIGINT makes simctl finish the file; give it 30 s, then stop it.
-          kill -INT "$recorder" 2> /dev/null || true
-          for i in $(seq 30); do kill -0 "$recorder" 2> /dev/null || break; sleep 1; done
-          kill -TERM "$recorder" 2> /dev/null || true
-          cat build/record.log || true
-
-          tour "$UDID" dark full "" build/UI-dark.xcresult || status=1
-          "$simctl" ui "$UDID" appearance light
+          recorder=""
+          if [ "$RECORD_VIDEO" = true ]; then
+            "$simctl" io "$UDID" recordVideo --codec=h264 --force build/walkthrough.mp4 > build/record.log 2>&1 &
+            recorder=$!
+            sleep 3
+          fi
+          tour "$UDID" full "" build/UI.xcresult || status=1
+          if [ -n "$recorder" ]; then
+            # SIGINT makes simctl finish the file; give it 30 s, then stop it.
+            kill -INT "$recorder" 2> /dev/null || true
+            for i in $(seq 30); do kill -0 "$recorder" 2> /dev/null || break; sleep 1; done
+            kill -TERM "$recorder" 2> /dev/null || true
+            cat build/record.log || true
+          fi
           exit $status
 
-      # A shorter tour on an iPhone SE, for the small screen. An extra: it is
-      # time-boxed and cannot fail the job.
+      # A shorter tour on an iPhone SE, for the small screen. Time-boxed, and
+      # it cannot fail the job.
       - name: Run the small-screen tour (iPhone SE)
-        if: steps.sim.outputs.se_udid != ''
+        if: env.PHOTO_RUN == 'true' && inputs.small_phone && steps.sim.outputs.se_udid != ''
         continue-on-error: true
         timeout-minutes: 10
         env:
@@ -211,17 +233,17 @@ jobs:
         run: |
           source .github/ci-tour.sh
           prepare_device "$SE_UDID"
-          tour "$SE_UDID" light short se build/UI-se.xcresult
+          tour "$SE_UDID" short se build/UI-se.xcresult
           "$simctl" shutdown "$SE_UDID" || true
 
       # xcresulttool (Xcode 16) exports each attachment as <uuid>.png plus a
       # manifest.json; the manifest's suggestedHumanReadableName is the
       # attachment's name with "_<n>_<uuid>" added, which is stripped here.
       - name: Collect the screenshots
-        if: always()
+        if: always() && env.PHOTO_RUN == 'true'
         run: |
           mkdir -p build/screenshots build/exported build/screens-direct
-          for bundle in build/UI-light.xcresult build/UI-dark.xcresult build/UI-se.xcresult; do
+          for bundle in build/UI.xcresult build/UI-se.xcresult; do
             [ -d "$bundle" ] || continue
             out="build/exported/$(basename "$bundle" .xcresult)"
             if ! xcrun xcresulttool export attachments --path "$bundle" --output-path "$out"; then
@@ -250,7 +272,7 @@ jobs:
           {
             echo "### Screenshots: $total"
             echo
-            echo "Download the **screenshots** artifact below (and **walkthrough-video** for the light-mode tour)."
+            echo "Download the **screenshots** artifact below (and **walkthrough-video** when the run recorded one)."
             echo
             echo '```'
             ls build/screenshots
@@ -258,7 +280,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload screenshots
-        if: always()
+        if: always() && env.PHOTO_RUN == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
@@ -266,7 +288,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload walk-through video
-        if: always()
+        if: always() && env.PHOTO_RUN == 'true' && inputs.video
         uses: actions/upload-artifact@v4
         with:
           name: walkthrough-video
@@ -280,7 +302,7 @@ jobs:
           name: TestResults
           path: |
             build/TestResults.xcresult
-            build/UI-*.xcresult
+            build/UI*.xcresult
           if-no-files-found: ignore
 
       # Appetize runs iOS simulator builds in the browser. It wants the .app
@@ -289,6 +311,7 @@ jobs:
       # without the unit-test bundle the test host carries. The copy is
       # unzipped, installed and launched here first to prove the zip works.
       - name: Package the simulator app for Appetize
+        if: env.PHOTO_RUN == 'true' && inputs.appetize
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -322,12 +345,12 @@ jobs:
 
       # Needs the repo secret APPETIZE_API_TOKEN (never printed; it goes to
       # curl through a header file). Skipped with a notice when it is not
-      # set, and never on pull requests. The first upload creates the app;
-      # later ones update the same app, so its link stays the same: the app
-      # is found through the repo variable APPETIZE_PUBLIC_KEY, or else by
-      # its bundle id in the account's app list.
+      # set. Photo runs only. The first upload created the app; later ones
+      # update the same app, so its link stays the same: the app is found
+      # through the repo variable APPETIZE_PUBLIC_KEY, or else by its bundle
+      # id in the account's app list.
       - name: Publish to Appetize
-        if: github.event_name != 'pull_request'
+        if: env.PHOTO_RUN == 'true' && inputs.appetize
         env:
           APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
           APPETIZE_PUBLIC_KEY: ${{ vars.APPETIZE_PUBLIC_KEY }}

@@ -27,14 +27,12 @@ prepare_device() {
   echo "$(date -u +%T) device ready"
 }
 
-# tour <udid> <appearance> <tour> <name tag> <result bundle>
-# Sets the phone's appearance, then runs UITests/ScreenTour.swift, which
-# reads the TEST_RUNNER_* values (xcodebuild strips the prefix).
+# tour <udid> <tour: full|short> <name tag> <result bundle>
+# Runs UITests/ScreenTour.swift, which reads the TEST_RUNNER_* values
+# (xcodebuild strips the prefix). The app is light-only: one pass.
 tour() {
-  "$simctl" ui "$1" appearance "$2"
-  TEST_RUNNER_AMCC_APPEARANCE="$2" \
-  TEST_RUNNER_AMCC_TOUR="$3" \
-  TEST_RUNNER_AMCC_DEVICE_TAG="$4" \
+  TEST_RUNNER_AMCC_TOUR="$2" \
+  TEST_RUNNER_AMCC_DEVICE_TAG="$3" \
   TEST_RUNNER_AMCC_SCREENSHOT_DIR="$PWD/build/screens-direct" \
   xcodebuild test-without-building \
     -project "$PROJECT" -scheme "$SCHEME" \
@@ -43,6 +41,6 @@ tour() {
     -derivedDataPath "$DERIVED_DATA" \
     -clonedSourcePackagesDirPath .spm \
     -only-testing:AMCCUITests \
-    -resultBundlePath "$5" \
+    -resultBundlePath "$4" \
     CODE_SIGNING_ALLOWED=NO
 }

@@ -8,23 +8,32 @@ struct NoticesView: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let today = CentreClock(date: AppClock.now(context.date)).today
+            let notices = NoticeBoard.current(today: today)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Masthead("Notices")
-                    ForEach(NoticeBoard.all) { notice in
+                    if notices.isEmpty {
+                        Text("No notices right now.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.inkFaint)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 22)
+                    }
+                    ForEach(notices) { notice in
                         Button {
                             open = notice
                             reads.markRead(notice)
                         } label: {
                             NoticeCard(notice: notice,
                                        when: DateText.postedText(notice.posted, today: today),
-                                       unread: !reads.isRead(notice))
+                                       unread: reads.isUnread(notice, today: today))
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(.bottom, 24)
             }
+            .statusBarBackdrop()
             .sheet(item: $open) { notice in
                 InfoSheet(kicker: DateText.postedText(notice.posted, today: today),
                           title: notice.title,

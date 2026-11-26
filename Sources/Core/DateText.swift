@@ -60,6 +60,11 @@ enum DateText {
         formatter("EEEE, MMMM d", timeZone).string(from: date)
     }
 
+    /// "Tue, Nov 24" on the centre's clock, where the long form does not fit.
+    static func shortDate(_ date: Date, timeZone: TimeZone = Centre.timeZone) -> String {
+        formatter("EEE, MMM d", timeZone).string(from: date)
+    }
+
     private static func formatter(_ format: String, _ timeZone: TimeZone) -> DateFormatter {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")

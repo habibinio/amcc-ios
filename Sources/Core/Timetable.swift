@@ -205,11 +205,15 @@ enum Timetable {
         return OpenStatus(text: "Closed · opens " + opens, isOpen: false)
     }
 
-    /// "Sunday 12:00pm – 6:00pm" style lines for the About screen.
+    /// "10:00am – 2:00pm, 5:00pm – 9:00pm": the day's opening blocks on one line.
     static func hoursText(weekday: Int) -> String {
-        hours[weekday]
-            .map { "\(DateText.hourText($0.open)) – \(DateText.hourText($0.close))" }
-            .joined(separator: ", ")
+        hoursBlocks(weekday: weekday).joined(separator: ", ")
+    }
+
+    /// Each opening block of the day, e.g. ["10:00am – 2:00pm", "5:00pm – 9:00pm"].
+    /// The About screen puts one per line, so every weekday row lays out alike.
+    static func hoursBlocks(weekday: Int) -> [String] {
+        hours[weekday].map { "\(DateText.hourText($0.open)) – \(DateText.hourText($0.close))" }
     }
 
     // MARK: - The week pane
