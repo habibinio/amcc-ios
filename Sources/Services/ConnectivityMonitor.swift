@@ -10,7 +10,12 @@ final class ConnectivityMonitor {
 
     private let monitor = NWPathMonitor()
 
-    init() {
+    /// `forcedOffline` is demo mode's "no signal" screen only.
+    init(forcedOffline: Bool = false) {
+        if forcedOffline {
+            isOnline = false
+            return
+        }
         monitor.pathUpdateHandler = { path in
             let online = path.status == .satisfied
             Task { @MainActor in

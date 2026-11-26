@@ -7,10 +7,20 @@ enum MembershipLoad: Equatable {
     case linked(MembershipSnapshot)
 }
 
+/// The server calls the app makes. SupabaseService is the real one; demo
+/// mode (Debug builds only, see DemoMode.swift) answers with DemoService.
+protocol MemberService: AnyObject {
+    func hasSession() async throws -> Bool
+    func signIn(email: String, password: String) async throws
+    func signOut() async
+    func loadMembership() async throws -> MembershipLoad
+    func issueMyCard() async throws
+}
+
 /// Every server call the app makes. Anon key plus the member's own session
 /// only: Row Level Security decides what comes back, and nothing here can see
 /// anyone else's record. Same reads as the web member app's loadMe().
-final class SupabaseService {
+final class SupabaseService: MemberService {
     private let client: SupabaseClient
 
     init(config: AppConfig) {

@@ -5,12 +5,15 @@ import Foundation
 /// the last-known standing. Removed on sign-out: a shared phone must not keep
 /// someone's card.
 struct CardCache {
+    /// Demo mode uses a file of its own.
+    var fileName = "my-card.json"
+
     private var fileURL: URL? {
         guard let folder = try? FileManager.default.url(for: .applicationSupportDirectory,
                                                          in: .userDomainMask,
                                                          appropriateFor: nil,
                                                          create: true) else { return nil }
-        return folder.appendingPathComponent("my-card.json")
+        return folder.appendingPathComponent(fileName)
     }
 
     func save(_ snapshot: MembershipSnapshot) {

@@ -1,7 +1,11 @@
-# Builds the AMCC member app and runs its unit tests on an iPhone simulator.
-# This is the app's only build path today (no Mac in the loop): every push
-# and pull request compiles the whole app from scratch on GitHub's macOS
-# runner.
+# Builds the AMCC member app, runs its unit tests, then walks every screen in
+# demo mode (sample data, no network) and keeps a screenshot of each, so the
+# app can be reviewed with no Mac in the loop. Then it publishes the same
+# simulator build to Appetize, to try the app in a browser.
+#
+# Artifacts on every run:
+#   screenshots        every screen, light and dark, plus a small-iPhone set
+#   walkthrough-video  the light-mode tour as a screen recording
 #
 # Signing: none. Simulator builds need no Apple account. Shipping to
 # TestFlight needs a separate job with signing secrets, added once the
@@ -24,9 +28,9 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build and unit-test (iPhone simulator)
+    name: Build, test, screenshots (iPhone simulator)
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       # Pinned Xcode. If a runner image ever drops this version the job warns
       # and uses the image's default instead of failing outright; bump it here.
@@ -55,7 +59,7 @@ jobs:
           brew install xcodegen
           xcodegen --version
 
-      # Optional. The unit tests never touch the server. With the two repo
+      # Optional. The tests never touch the server. With the two repo
       # secrets set, the built app can sign in; without them it builds and
       # says on launch that it has no server settings. Only the PUBLIC anon
       # key belongs here, never service_role.
@@ -92,31 +96,52 @@ jobs:
             -project "$PROJECT" -scheme "$SCHEME" \
             -clonedSourcePackagesDirPath .spm
 
-      - name: Pick an iPhone simulator
+      - name: Pick iPhone simulators
         id: sim
         run: |
-          # Newest iOS runtime (17 or later) that has an iPhone, so the job
-          # does not depend on one device name existing on the image.
+          # The newest iOS runtime (17 or later) with an iPhone, so the job
+          # does not depend on one device name existing on the image. Main
+          # device: a current-size iPhone (16 Pro if there is one). Second: an
+          # iPhone SE on the same runtime for the small-screen set, if any.
           xcrun simctl list devices available -j > devices.json
-          udid=$(jq -r '
+          pick=$(jq -r '
             [ .devices | to_entries[]
-              | select(.key | test("SimRuntime\\.iOS-"))
+              | select(.key | test("SimRuntime\\.iOS-[0-9]+-[0-9]+"))
               | (.key | capture("iOS-(?<maj>[0-9]+)-(?<min>[0-9]+)")) as $v
+              | ($v.maj | tonumber) as $maj
+              | ($v.min | tonumber) as $min
+              | select($maj >= 17)
               | .value[]
               | select(.name | startswith("iPhone"))
-              | {udid, name, maj: ($v.maj | tonumber), min: ($v.min | tonumber)} ]
-            | map(select(.maj >= 17))
-            | sort_by([.maj, .min])
-            | last
-            | .udid // empty' devices.json)
+              | {udid, name, rank: ($maj * 100 + $min)} ]
+            | if length == 0 then "" else
+                (map(.rank) | max) as $newest
+                | map(select(.rank == $newest)) as $pool
+                | (([ "iPhone 16 Pro", "iPhone 17 Pro", "iPhone 15 Pro", "iPhone 16", "iPhone 17", "iPhone 15" ]
+                    | map(. as $n | $pool[] | select(.name == $n)) | first)
+                   // ([ $pool[] | select(.name | test("SE") | not) ] | first)
+                   // $pool[0]) as $main
+                | ([ $pool[] | select(.name | startswith("iPhone SE")) ] | first) as $se
+                | "\($main.udid)|\($main.name)|\($se.udid // "")|\($se.name // "")"
+              end' devices.json)
+          IFS='|' read -r udid name se_udid se_name <<< "$pick"
           if [ -z "$udid" ]; then
             echo "::error::No iPhone simulator with iOS 17 or later on this runner."
             xcrun simctl list devices available
             exit 1
           fi
-          name=$(jq -r --arg u "$udid" '[.devices[][] | select(.udid == $u)][0].name' devices.json)
-          echo "Using $name ($udid)"
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          echo "Main device: $name ($udid)"
+          if [ -n "$se_udid" ]; then
+            echo "Small-screen device: $se_name ($se_udid)"
+          else
+            echo "::notice::No iPhone SE simulator on this runtime; skipping the small-screen set."
+          fi
+          {
+            echo "udid=$udid"
+            echo "name=$name"
+            echo "se_udid=$se_udid"
+            echo "se_name=$se_name"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Build
         run: |
@@ -139,13 +164,294 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath "$DERIVED_DATA" \
             -clonedSourcePackagesDirPath .spm \
+            -only-testing:AMCCTests \
             -resultBundlePath build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO
+
+      # The screen tour (UITests/ScreenTour.swift) launches the app with
+      # -AMCCDemo YES and photographs every screen. It runs three times: phone
+      # in light mode (recorded as a video), in dark mode, and a short tour on
+      # an iPhone SE. Each PNG is saved twice: as a test attachment in the
+      # result bundle, and straight into build/screens-direct as a fallback.
+      - name: Run the screen tour
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+          SE_UDID: ${{ steps.sim.outputs.se_udid }}
+        run: |
+          mkdir -p build/screens-direct
+          simctl=$(xcrun -f simctl)
+
+          prepare_device() {
+            "$simctl" bootstatus "$1" -b > /dev/null
+            # No "slide to type" tip over the first keyboard.
+            "$simctl" spawn "$1" defaults write com.apple.keyboard.preferences \
+              DidShowContinuousPathIntroduction -bool true || true
+            # A tidy status bar whose clock matches the demo's (5:30pm).
+            "$simctl" status_bar "$1" override --time "5:30" \
+              --dataNetwork wifi --wifiMode active --wifiBars 3 \
+              --cellularMode active --cellularBars 4 \
+              --batteryState charged --batteryLevel 100 || true
+          }
+
+          # tour <device> <appearance> <tour> <name tag> <result bundle>
+          tour() {
+            "$simctl" ui "$1" appearance "$2"
+            TEST_RUNNER_AMCC_APPEARANCE="$2" \
+            TEST_RUNNER_AMCC_TOUR="$3" \
+            TEST_RUNNER_AMCC_DEVICE_TAG="$4" \
+            TEST_RUNNER_AMCC_SCREENSHOT_DIR="$PWD/build/screens-direct" \
+            xcodebuild test-without-building \
+              -project "$PROJECT" -scheme "$SCHEME" \
+              -configuration Debug \
+              -destination "id=$1" \
+              -derivedDataPath "$DERIVED_DATA" \
+              -clonedSourcePackagesDirPath .spm \
+              -only-testing:AMCCUITests \
+              -resultBundlePath "$5" \
+              CODE_SIGNING_ALLOWED=NO
+          }
+
+          status=0
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
+          prepare_device "$UDID"
+
+          "$simctl" io "$UDID" recordVideo --codec=h264 --force build/walkthrough.mp4 > build/record.log 2>&1 &
+          recorder=$!
+          sleep 3
+          tour "$UDID" light full "" build/UI-light.xcresult || status=1
+          kill -INT "$recorder" 2> /dev/null || true
+          wait "$recorder" 2> /dev/null || true
+          cat build/record.log || true
+
+          tour "$UDID" dark full "" build/UI-dark.xcresult || status=1
+          "$simctl" ui "$UDID" appearance light
+
+          if [ -n "$SE_UDID" ]; then
+            prepare_device "$SE_UDID"
+            tour "$SE_UDID" light short se build/UI-se.xcresult || status=1
+            "$simctl" shutdown "$SE_UDID" || true
+          fi
+          exit $status
+
+      # xcresulttool (Xcode 16) exports each attachment as <uuid>.png plus a
+      # manifest.json; the manifest's suggestedHumanReadableName is the
+      # attachment's name with "_<n>_<uuid>" added, which is stripped here.
+      - name: Collect the screenshots
+        if: always()
+        run: |
+          mkdir -p build/screenshots build/exported build/screens-direct
+          for bundle in build/UI-light.xcresult build/UI-dark.xcresult build/UI-se.xcresult; do
+            [ -d "$bundle" ] || continue
+            out="build/exported/$(basename "$bundle" .xcresult)"
+            if ! xcrun xcresulttool export attachments --path "$bundle" --output-path "$out"; then
+              echo "::warning::Could not export attachments from $bundle"
+              continue
+            fi
+            if ! jq -e 'type == "array"' "$out/manifest.json" > /dev/null 2>&1; then
+              echo "::warning::Unexpected manifest in $out:"; head -c 2000 "$out/manifest.json" || true
+              continue
+            fi
+            jq -r '.[] | .attachments[]? | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$out/manifest.json" |
+            while IFS=$'\t' read -r file human; do
+              case "$human" in *.png) ;; *) continue ;; esac
+              name=$(printf '%s' "$human" | sed -E 's/_[0-9]+_[0-9A-Fa-f-]{36}(\.png)$/\1/')
+              cp "$out/$file" "build/screenshots/$name" || echo "::warning::Could not copy $file ($human)"
+            done
+          done
+          exported=$(find build/screenshots -name '*.png' | wc -l | tr -d ' ')
+          direct=$(find build/screens-direct -name '*.png' 2> /dev/null | wc -l | tr -d ' ')
+          echo "From the result bundles: $exported PNGs. Written directly by the tour: $direct PNGs."
+          if [ "$exported" -lt "$direct" ]; then
+            echo "::warning::The result-bundle export has fewer screenshots ($exported) than the tour wrote ($direct); adding the missing ones."
+            cp -n build/screens-direct/*.png build/screenshots/ 2> /dev/null || true
+          fi
+          total=$(find build/screenshots -name '*.png' | wc -l | tr -d ' ')
+          {
+            echo "### Screenshots: $total"
+            echo
+            echo "Download the **screenshots** artifact below (and **walkthrough-video** for the light-mode tour)."
+            echo
+            echo '```'
+            ls build/screenshots
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: warn
+
+      - name: Upload walk-through video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walkthrough-video
+          path: build/walkthrough.mp4
+          if-no-files-found: ignore
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: TestResults
-          path: build/TestResults.xcresult
+          path: |
+            build/TestResults.xcresult
+            build/UI-*.xcresult
           if-no-files-found: ignore
+
+      # Appetize runs iOS simulator builds in the browser. It wants the .app
+      # (an ARM simulator build is recommended) zipped with the .app folder at
+      # the root of the zip. This is the Debug build the tests just used,
+      # without the unit-test bundle the test host carries. The copy is
+      # unzipped, installed and launched here first to prove the zip works.
+      - name: Package the simulator app for Appetize
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          app="$DERIVED_DATA/Build/Products/Debug-iphonesimulator/AMCC.app"
+          rm -rf build/appetize build/appetize-check build/AMCC-simulator.zip
+          mkdir -p build/appetize build/appetize-check
+          ditto "$app" build/appetize/AMCC.app
+          rm -rf build/appetize/AMCC.app/PlugIns/*.xctest
+          (cd build/appetize && zip -qry ../AMCC-simulator.zip AMCC.app)
+
+          echo "Zip: $(du -h build/AMCC-simulator.zip | cut -f1)"
+          unzip -l build/AMCC-simulator.zip | sed -n '1,8p'
+          echo "Bundle id: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/appetize/AMCC.app/Info.plist)"
+          echo "Architectures: $(lipo -archs build/appetize/AMCC.app/AMCC)"
+          outside=$(unzip -Z1 build/AMCC-simulator.zip | grep -cv '^AMCC\.app/' || true)
+          if [ "$outside" != 0 ]; then
+            echo "::error::The zip has $outside entries outside AMCC.app/"; exit 1
+          fi
+
+          unzip -q build/AMCC-simulator.zip -d build/appetize-check
+          xcrun simctl install "$UDID" build/appetize-check/AMCC.app
+          xcrun simctl launch "$UDID" org.amcc.member -AMCCDemo YES
+          sleep 5
+          if xcrun simctl spawn "$UDID" launchctl list | grep 'org\.amcc\.member' > /dev/null; then
+            echo "The zipped app installs and stays running in demo mode."
+          else
+            echo "::error::The zipped app did not stay running after launch."; exit 1
+          fi
+          xcrun simctl terminate "$UDID" org.amcc.member || true
+
+      # Needs the repo secret APPETIZE_API_TOKEN (never printed; it goes to
+      # curl through a header file). Skipped with a notice when it is not
+      # set, and never on pull requests. The first upload creates the app;
+      # later ones update the same app, so its link stays the same: the app
+      # is found through the repo variable APPETIZE_PUBLIC_KEY, or else by
+      # its bundle id in the account's app list.
+      - name: Publish to Appetize
+        if: github.event_name != 'pull_request'
+        env:
+          APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
+          APPETIZE_PUBLIC_KEY: ${{ vars.APPETIZE_PUBLIC_KEY }}
+          HAS_SERVER_SETTINGS: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_ANON_KEY != '' }}
+        run: |
+          api="https://api.appetize.io/v1/apps"
+          zip="build/AMCC-simulator.zip"
+          bundle_id="org.amcc.member"
+          note="AMCC member app (CI ${GITHUB_SHA::7})"
+
+          if [ -z "$APPETIZE_API_TOKEN" ]; then
+            echo "::notice::APPETIZE_API_TOKEN is not set; skipping the Appetize upload."
+            echo "Dry run, what would be sent:"
+            echo "  curl -X POST $api[/<publicKey>] -H 'X-API-KEY: ***' -F file=@$zip -F platform=ios -F 'note=$note'"
+            echo "### Appetize: skipped (no APPETIZE_API_TOKEN secret)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          header="$RUNNER_TEMP/appetize-header"
+          trap 'rm -f "$header"' EXIT
+          ( umask 077; printf 'X-API-KEY: %s\n' "$APPETIZE_API_TOKEN" > "$header" )
+
+          key="$APPETIZE_PUBLIC_KEY"
+          if [ -n "$key" ]; then
+            echo "Updating the app from the APPETIZE_PUBLIC_KEY variable: $key"
+          else
+            echo "No APPETIZE_PUBLIC_KEY variable; looking for an app with bundle id $bundle_id."
+            next=""
+            for page in 1 2 3 4 5 6 7 8 9 10; do
+              url="$api"
+              [ -n "$next" ] && url="$api?nextKey=$(jq -rn --arg k "$next" '$k | @uri')"
+              code=$(curl -sS -o build/appetize-list.json -w '%{http_code}' -H @"$header" "$url") || code=000
+              if [ "$code" != 200 ]; then
+                echo "::warning::Appetize app list answered HTTP $code:"; cat build/appetize-list.json || true; echo
+                break
+              fi
+              key=$(jq -r --arg b "$bundle_id" '[.data[]? | select(.platform == "ios" and .bundle == $b)][0].publicKey // empty' build/appetize-list.json)
+              [ -n "$key" ] && { echo "Found it: $key"; break; }
+              [ "$(jq -r '.hasMore // false' build/appetize-list.json)" = true ] || break
+              next=$(jq -r '.nextKey // empty' build/appetize-list.json)
+              [ -n "$next" ] || break
+            done
+          fi
+
+          upload() {  # <url>; prints only the HTTP status
+            echo "POST $1 (file=@$zip, platform=ios)" >&2
+            curl -sS -o build/appetize-upload.json -w '%{http_code}' -X POST "$1" \
+              -H @"$header" \
+              -F "file=@$zip" \
+              -F "platform=ios" \
+              -F "note=$note" || true
+          }
+
+          action="updated"
+          if [ -n "$key" ]; then
+            code=$(upload "$api/$key")
+            if [ "$code" = 404 ]; then
+              echo "::warning::Appetize has no app $key any more; creating a new one."
+              key=""
+            fi
+          fi
+          if [ -z "$key" ]; then
+            action="created"
+            code=$(upload "$api")
+          fi
+
+          if [ "${code:0:1}" != 2 ]; then
+            echo "::warning::Appetize upload answered HTTP $code. Response:"
+            cat build/appetize-upload.json || true; echo
+            {
+              echo "### Appetize: upload failed (HTTP $code)"
+              echo
+              echo '```'
+              head -c 2000 build/appetize-upload.json || true
+              echo
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          pk=$(jq -r '.publicKey // empty' build/appetize-upload.json)
+          version=$(jq -r '.versionCode // "?"' build/appetize-upload.json)
+          echo "Appetize app $action: $pk (version $version)"
+
+          base="https://appetize.io/app/$pk"
+          view="device=iphone16pro&osVersion=18"
+          # Launch arguments as Appetize wants them: a URL-encoded JSON array.
+          args() { jq -rn --arg s "$*" '$s | split(" ") | tojson | @uri'; }
+          demo="$base?$view&launchArgs=$(args -AMCCDemo YES)"
+          echo "::notice title=Appetize ($action)::Demo: $demo   Normal sign-in: $base?$view"
+          {
+            echo "### Try the app in a browser (Appetize, $action)"
+            echo
+            echo "- **Demo with sample data (start here):** $demo"
+            echo "- Demo, phone in dark mode: $demo&appearance=dark"
+            echo "- Demo, the sign-in form (any email signs in): $base?$view&launchArgs=$(args -AMCCDemo YES -AMCCDemoScreen signIn)"
+            echo "- Demo, signed in but not linked: $base?$view&launchArgs=$(args -AMCCDemo YES -AMCCDemoScreen notLinked)"
+            echo "- Demo, no signal (the saved card): $base?$view&launchArgs=$(args -AMCCDemo YES -AMCCDemoScreen offline)"
+            echo "- Normal launch, the real sign-in: $base?$view"
+            if [ "$HAS_SERVER_SETTINGS" = true ]; then
+              echo "  (this build carries the SUPABASE_URL / SUPABASE_ANON_KEY settings, so real accounts can sign in)"
+            else
+              echo "  (no SUPABASE_URL / SUPABASE_ANON_KEY secrets yet, so this one says the build has no server settings)"
+            fi
+            if [ -z "$APPETIZE_PUBLIC_KEY" ]; then
+              echo
+              echo "To pin this app for later runs: \`gh variable set APPETIZE_PUBLIC_KEY --body $pk\`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

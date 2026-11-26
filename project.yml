@@ -17,6 +17,10 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+  configs:
+    # Demo mode (Sources/Demo) is compiled in only where DEBUG is set.
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
 
 packages:
   Supabase:
@@ -64,17 +68,34 @@ targets:
     dependencies:
       - target: AMCC
 
+  # Walks every screen in demo mode and saves a screenshot of each (CI uploads them).
+  AMCCUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: UITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.amcc.member.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: AMCC
+    dependencies:
+      - target: AMCC
+
 schemes:
   AMCC:
     build:
       targets:
         AMCC: all
         AMCCTests: [test]
+        AMCCUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - AMCCTests
+        - AMCCUITests
     archive:
       config: Release

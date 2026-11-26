@@ -1,0 +1,70 @@
+import Foundation
+
+/// Demo mode: the app's real screens on SAMPLE data, for screenshots and for
+/// trying the app in a browser simulator (Appetize). It exists in Debug builds
+/// only, and only starts from launch arguments, which a phone never passes to
+/// an installed app:
+///
+///     -AMCCDemo YES                                signed in, on Home
+///     -AMCCDemo YES -AMCCDemoScreen signIn         the sign-in form (any email signs in)
+///     -AMCCDemo YES -AMCCDemoScreen notLinked      signed in, not linked to a membership
+///     -AMCCDemo YES -AMCCDemoScreen offline        no signal: the card saved on the phone
+///     -AMCCDemo YES -AMCCDemoScreen noCard         a member with no card number yet
+///
+/// DemoService answers instead of Supabase: no network, no real account.
+/// It keeps its own saved card and notice state, so it never touches a real
+/// member's, and a "Sample data" tag sits over the status bar the whole time.
+struct DemoLaunch: Equatable {
+    enum Screen: String, CaseIterable {
+        case home, signIn, notLinked, offline, noCard
+    }
+
+    let screen: Screen
+
+    /// The demo these process arguments ask for, or nil for a normal launch.
+    /// Only `-AMCCDemo YES` (or 1 / true) turns it on.
+    init?(arguments: [String]) {
+        guard let flag = Self.value(after: "-AMCCDemo", in: arguments),
+              ["yes", "1", "true"].contains(flag.lowercased()) else { return nil }
+        let wanted = (Self.value(after: "-AMCCDemoScreen", in: arguments) ?? "").lowercased()
+        screen = Screen.allCases.first { $0.rawValue.lowercased() == wanted } ?? .home
+    }
+
+    /// This launch's demo, if any. Always nil in a Release build.
+    static let current: DemoLaunch? = {
+        #if DEBUG
+        return DemoLaunch(arguments: ProcessInfo.processInfo.arguments)
+        #else
+        return nil
+        #endif
+    }()
+
+    /// The demo's fixed moment, so screenshots do not depend on when they are
+    /// taken: Tuesday 24 November 2026, 5:30pm in Toledo, with the evening
+    /// swim on, a lesson about to start and the centre open.
+    static let pinnedNow: Date = {
+        let parts = DateComponents(year: 2026, month: 11, day: 24, hour: 17, minute: 30)
+        return Centre.calendar.date(from: parts) ?? Date()
+    }()
+
+    /// Notice read state for the demo, in its own store and emptied at every
+    /// demo launch so the unread dots always show.
+    static func freshDefaults() -> UserDefaults {
+        let suite = "org.amcc.member.demo"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }
+
+    private static func value(after flag: String, in arguments: [String]) -> String? {
+        guard let i = arguments.firstIndex(of: flag), i + 1 < arguments.count else { return nil }
+        return arguments[i + 1]
+    }
+}
+
+/// "Now" for the screens: the real clock, or the demo's fixed moment.
+enum AppClock {
+    static let pinned: Date? = DemoLaunch.current == nil ? nil : DemoLaunch.pinnedNow
+
+    static func now(_ real: Date = Date()) -> Date { pinned ?? real }
+}

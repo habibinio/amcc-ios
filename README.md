@@ -38,9 +38,11 @@ web app does in live mode.
     Sources/Core             pure logic: timetable, dates, card number, Code 128, config
     Sources/Services         SupabaseService, saved card, connectivity, notice read state
     Sources/Views            SwiftUI screens
+    Sources/Demo             demo mode: sample data, Debug builds only (see below)
     Resources/               asset catalog (icon, logo, mark, colours)
     Tests/                   unit tests for the pure logic
-    .github/workflows/ios.yml  CI: generate, build, test on an iPhone simulator
+    UITests/                 the screen tour: every screen in demo mode, photographed
+    .github/workflows/ios.yml  CI: build, test, screenshots, Appetize
 
 ## Server settings
 
@@ -68,6 +70,33 @@ simulator. No signing and no Apple account are involved.
 
 To have the CI-built app able to sign in, add two repository secrets,
 `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The tests do not need them.
+
+## Screenshots and demo mode
+
+Every CI run also photographs every screen and uploads them as the
+**screenshots** artifact (light, dark, and a small set on an iPhone SE), plus
+a **walkthrough-video** of the light-mode tour. Download them from the run's
+page, or `gh run download <run-id> -n screenshots`.
+
+The pictures come from demo mode: the real screens on SAMPLE data ("Sample
+Member", "Sample Partner", "Sample Child", card 1234 5678), with a red
+"Sample data" tag over the status bar and the clock fixed at Tuesday 5:30pm.
+It talks to no server. It exists only in Debug builds, and only starts from
+launch arguments, which an installed app never receives:
+
+    -AMCCDemo YES                               signed in, on Home
+    -AMCCDemo YES -AMCCDemoScreen signIn        the sign-in form (any email signs in)
+    -AMCCDemo YES -AMCCDemoScreen notLinked     signed in, not linked to a membership
+    -AMCCDemo YES -AMCCDemoScreen offline       no signal: the saved card
+    -AMCCDemo YES -AMCCDemoScreen noCard        no card number yet
+
+## Trying it in a browser (Appetize)
+
+- Add the repository secret `APPETIZE_API_TOKEN` (appetize.io → Organization → API Token); without it the upload step is skipped.
+- Each push to `main` uploads the simulator build; the first creates the Appetize app, later ones update it, so the link stays the same.
+- The links, demo mode first, are in the run's summary on GitHub (Actions → the run → Summary).
+- The app's key can be pinned with the repository variable `APPETIZE_PUBLIC_KEY`; without it CI finds the app by its bundle id.
+- Appetize's free plan has a monthly limit on streaming minutes; a session counts while the phone is on screen.
 
 ## Building on a Mac
 

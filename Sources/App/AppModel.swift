@@ -26,16 +26,27 @@ final class AppModel {
     private(set) var cardRequest: CardRequest = .idle
     var signInError: String?
 
-    @ObservationIgnored private var service: SupabaseService?
+    @ObservationIgnored private var service: (any MemberService)?
     @ObservationIgnored private var lastLoaded: Date?
-    private let cache = CardCache()
+    private let demo: DemoLaunch?
+    private let cache: CardCache
 
-    init() {}
+    /// `demo` is set only by a Debug build launched with -AMCCDemo YES.
+    /// It keeps its own saved card so it never touches a real member's.
+    init(demo: DemoLaunch? = nil) {
+        self.demo = demo
+        cache = demo == nil ? CardCache() : CardCache(fileName: "demo-card.json")
+    }
 
     // MARK: - Launch
 
     func start() async {
         guard phase == .starting else { return }
+        if let demo {
+            service = DemoService(demo, savedCard: cache)
+            await restoreSession()
+            return
+        }
         switch AppConfig.fromBundle() {
         case .failure(let problem):
             phase = .notConfigured(problem.message)

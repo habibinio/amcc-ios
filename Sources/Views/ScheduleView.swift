@@ -4,12 +4,12 @@ import SwiftUI
 /// eight weeks ahead. One-off events show only in the current week.
 struct ScheduleView: View {
     @State private var weekOffset = 0
-    @State private var picked = CentreClock(date: Date()).weekday
+    @State private var picked = CentreClock(date: AppClock.now()).weekday
     @State private var detail: Session?
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            let today = CentreClock(date: context.date).today
+            let today = CentreClock(date: AppClock.now(context.date)).today
 
             VStack(spacing: 0) {
                 Masthead("The week")

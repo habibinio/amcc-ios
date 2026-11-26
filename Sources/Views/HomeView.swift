@@ -8,7 +8,8 @@ struct HomeView: View {
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            let clock = CentreClock(date: context.date)
+            let now = AppClock.now(context.date)
+            let clock = CentreClock(date: now)
             let day = Timetable.day(weekday: clock.weekday, hour: clock.hour)
             let open = Timetable.openStatus(weekday: clock.weekday, hour: clock.hour)
 
@@ -16,7 +17,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Masthead("Al-Madinah", subtitle: "Community Center · Toledo") {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(DateText.longDate(context.date))
+                            Text(DateText.longDate(now))
                                 .font(Fonts.serif(16.5, relativeTo: .body))
                                 .foregroundStyle(Theme.ink)
                             Spacer(minLength: 0)
@@ -31,7 +32,7 @@ struct HomeView: View {
                         .padding(.top, 15)
                     }
 
-                    NowBand(day: day, clockText: DateText.clock(context.date))
+                    NowBand(day: day, clockText: DateText.clock(now))
 
                     SectionHeader("The day",
                                   trailing: "\(day.sessionCount) session\(day.sessionCount == 1 ? "" : "s")")

@@ -7,7 +7,7 @@ struct NoticesView: View {
 
     var body: some View {
         TimelineView(.everyMinute) { context in
-            let today = CentreClock(date: context.date).today
+            let today = CentreClock(date: AppClock.now(context.date)).today
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Masthead("Notices")
