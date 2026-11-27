@@ -4,6 +4,7 @@ import SwiftUI
 /// and a one-line membership status. Redraws every minute.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var detail: Session?
 
     var body: some View {
@@ -12,24 +13,31 @@ struct HomeView: View {
             let clock = CentreClock(date: now)
             let day = Timetable.day(weekday: clock.weekday, hour: clock.hour)
             let open = Timetable.openStatus(weekday: clock.weekday, hour: clock.hour)
+            // At the accessibility text sizes the date goes above the chip.
+            let large = dynamicTypeSize.isAccessibilitySize
+            let dateRow = large
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Masthead("Al-Madinah", subtitle: "Community Center · Toledo") {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        dateRow {
                             // "Tuesday, November 24", or "Tue, Nov 24" when the
-                            // long form and the chip do not fit on one line.
+                            // long form and the chip do not fit on one line, or
+                            // the short form over two lines rather than cut.
                             ViewThatFits(in: .horizontal) {
                                 Text(DateText.longDate(now)).lineLimit(1)
                                 Text(DateText.shortDate(now)).lineLimit(1)
+                                Text(DateText.shortDate(now))
                             }
                             .font(Fonts.serif(16.5, relativeTo: .body))
                             .foregroundStyle(Theme.ink)
-                            Spacer(minLength: 0)
+                            if !large { Spacer(minLength: 0) }
                             Chip(text: open.text,
                                  foreground: open.isOpen ? Theme.open : Theme.inkSoft,
                                  background: open.isOpen ? Theme.openWash : Theme.paper)
-                                .fixedSize()
+                                .fixedSize(horizontal: !large, vertical: true)
                         }
                         .padding(.top, 12)
                         .overlay(alignment: .top) {
@@ -133,7 +141,7 @@ private struct NowBand: View {
         var body: some View {
             HStack(alignment: .firstTextBaseline) {
                 CapsLabel(label, color: Color(hex: 0xD2C4A0), font: .caption2.weight(.bold), tracking: 1.3)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Spacer(minLength: 8)
                 Text(time)
                     .font(.caption2.weight(.bold).monospacedDigit())

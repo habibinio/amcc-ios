@@ -50,6 +50,10 @@ final class AppModel {
 
     @ObservationIgnored private var service: (any MemberService)?
     @ObservationIgnored private var lastLoaded: Date?
+    /// When the membership last failed to load: coming back to the app retries
+    /// on its own, but not straight after a failure (nor at launch, when the
+    /// screen has only just said so).
+    @ObservationIgnored private var lastFailed: Date?
     private let demo: DemoLaunch?
     private let cache: CardCache
     private let noticeCache: NoticeCache
@@ -192,6 +196,7 @@ final class AppModel {
     private func loadDidFail(_ error: Error) {
         let offline = NetworkErrors.isOffline(error)
         if offline, showSavedCard() { return }
+        lastFailed = Date()
         phase = .loadFailed(offline ? ErrorText.offline : ErrorText.couldNotLoad)
     }
 
@@ -225,6 +230,7 @@ final class AppModel {
     /// Coming back to the foreground: reload if the last load is a few minutes old.
     func refreshIfStale() async {
         if case .loadFailed = phase {
+            if let lastFailed, Date().timeIntervalSince(lastFailed) < 30 { return }
             await retry()
             return
         }

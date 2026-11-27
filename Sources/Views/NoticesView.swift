@@ -91,7 +91,6 @@ private struct NoticeCard: View {
                     .foregroundStyle(Theme.inkSoft)
                     .multilineTextAlignment(.leading)
                     .lineSpacing(2)
-                    .lineLimit(4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

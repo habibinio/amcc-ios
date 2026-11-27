@@ -197,10 +197,10 @@ final class ScreenTour: XCTestCase {
         let privacy = button("Privacy Policy")
         XCTAssert(privacy.waitForExistence(timeout: 20), "the footer link")
         privacy.tap()
-        // Safari's view loads the live page; give it a moment, then photograph
-        // whatever it shows (a failure to load would show in the picture).
-        _ = app.webViews.firstMatch.waitForExistence(timeout: 15)
-        Thread.sleep(forTimeInterval: 3)
+        // Safari's view loads the live page (its contents are not in the
+        // app's accessibility tree, so there is nothing to wait on): give it
+        // time, then photograph whatever it shows.
+        Thread.sleep(forTimeInterval: 25)
         shot("26-privacy-policy")
     }
 

@@ -95,6 +95,20 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(m.phase, .ready, "Try again works")
     }
 
+    /// Coming back to the app retries on its own, but not straight after the
+    /// failure the screen is showing (the launch itself counts as coming back).
+    @MainActor
+    func testNoAutomaticRetryStraightAfterAFailure() async throws {
+        let service = FakeService()
+        service.membership = [.failure(URLError(.badServerResponse)), .success(try linked())]
+        let m = model(service)
+        await m.start()
+        await m.refreshIfStale()
+        XCTAssertEqual(m.phase, .loadFailed(ErrorText.couldNotLoad), "the screen stays until Try again")
+        await m.retry()
+        XCTAssertEqual(m.phase, .ready)
+    }
+
     @MainActor
     func testOfflineWithNoSavedCardSaysSo() async {
         let service = FakeService()

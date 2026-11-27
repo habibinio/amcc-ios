@@ -189,7 +189,7 @@ struct DeleteAccountView: View {
         if already {
             return "You asked\(asked) for your account to be deleted. The centre will finish within 30 days of that day and tell you when it is done. Press Done to sign out of this phone."
         }
-        return "The centre has your request\(asked). It will delete your account within 30 days and tell you when it is done. Press Done to sign out of this phone."
+        return "The centre received your request\(asked). It will delete your account within 30 days and tell you when it is done. Press Done to sign out of this phone."
     }
 }
 

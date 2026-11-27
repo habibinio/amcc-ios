@@ -91,6 +91,7 @@ extension Masthead where Extra == EmptyView {
 struct SectionHeader: View {
     let title: String
     var trailing: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(_ title: String, trailing: String? = nil) {
         self.title = title
@@ -98,14 +99,19 @@ struct SectionHeader: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        // The count goes under the title at the accessibility text sizes.
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        layout {
             Text(title)
                 .font(Fonts.serif(14.5, relativeTo: .headline))
                 .tracking(2.1)
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
+            if !large { Spacer(minLength: 0) }
             if let trailing { CapsLabel(trailing) }
         }
         .padding(.horizontal, 20)
