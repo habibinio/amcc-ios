@@ -50,7 +50,7 @@ final class DemoModeTests: XCTestCase {
         XCTAssertEqual(clock.today, CalendarDay(year: 2026, month: 11, day: 24))
         XCTAssertEqual(clock.weekday, 2)
         XCTAssertEqual(clock.hour, 17.5)
-        XCTAssertNotNil(Timetable.day(weekday: clock.weekday, hour: clock.hour).live)
+        XCTAssertFalse(Schedule.nowAndNext(on: clock.today, at: clock.hour, in: DemoService.sampleCalendar(today: clock.today)).isEmpty, "something is on in the demo")
     }
 
     func testSampleHouseholdIsObviouslySample() throws {

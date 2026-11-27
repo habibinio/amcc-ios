@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-/// The app's state: who is signed in and what their membership looks like.
+/// The app's state: who is signed in, their membership, and the centre's
+/// calendar and notices (which guests see too).
 @MainActor
 @Observable
 final class AppModel {
@@ -10,15 +11,20 @@ final class AppModel {
         case starting
         /// The build has no usable server settings.
         case notConfigured(String)
-        case signedOut
+        /// Not signed in: Sign in, Become a member, or Browse as a guest.
+        case welcome
+        /// Browsing without an account: Schedule, News and the centre's details.
+        case guest
         /// Signed in, but the account is not linked to a membership.
         case notLinked
         /// Signed in, but the membership could not be loaded and there is no
         /// saved card to fall back on. "Try again" or "Sign out".
         case loadFailed(String)
+        /// Signed in with a membership.
         case ready
     }
 
+    enum LoadState: Equatable { case idle, loading, loaded, failed }
     enum CardRequest: Equatable { case idle, working, failed }
 
     /// "Delete my account" (request_account_deletion()).
@@ -36,10 +42,6 @@ final class AppModel {
 
     private(set) var phase: Phase = .starting
     private(set) var membership: MembershipSnapshot?
-    /// The centre's notices for this member, newest first.
-    private(set) var notices: [Notice] = []
-    /// True when the last attempt to load the notices failed.
-    private(set) var noticesFailed = false
     /// True when the card on screen is the copy saved on the phone (no signal).
     private(set) var showingSavedCard = false
     private(set) var isSigningIn = false
@@ -48,22 +50,36 @@ final class AppModel {
     private(set) var deletion: DeletionState = .idle
     var signInError: String?
 
+    /// The centre's calendar (classes, their meetings, events).
+    private(set) var calendar = CalendarData()
+    private(set) var calendarState: LoadState = .idle
+    /// The centre's notices for this member (or guest), newest first.
+    private(set) var notices: [Notice] = []
+    private(set) var noticesState: LoadState = .idle
+    /// Server switches (members' own logins).
+    private(set) var features = AppFeatures()
+
+    var isMember: Bool { phase == .ready }
+    var isGuest: Bool { phase == .guest }
+
     @ObservationIgnored private var service: (any MemberService)?
     @ObservationIgnored private var lastLoaded: Date?
-    /// When the membership last failed to load: coming back to the app retries
-    /// on its own, but not straight after a failure (nor at launch, when the
-    /// screen has only just said so).
     @ObservationIgnored private var lastFailed: Date?
     private let demo: DemoLaunch?
     private let cache: CardCache
     private let noticeCache: NoticeCache
+    private let calendarCache: CalendarCache
+    private let defaults: UserDefaults
+    private static let guestKey = "amcc.browseAsGuest"
 
     /// `demo` is set only by a Debug build launched with -AMCCDemo YES.
-    /// It keeps its own saved card and notices so it never touches a real member's.
+    /// It keeps its own saved files so it never touches a real member's.
     init(demo: DemoLaunch? = nil) {
         self.demo = demo
         cache = demo == nil ? CardCache() : CardCache(fileName: "demo-card.json")
         noticeCache = demo == nil ? NoticeCache() : NoticeCache(fileName: "demo-notices.json")
+        calendarCache = demo == nil ? CalendarCache() : CalendarCache(fileName: "demo-calendar.json")
+        defaults = demo == nil ? .standard : DemoLaunch.freshDefaults()
     }
 
     /// For the unit tests: a model on a stand-in service, with files of its own.
@@ -71,6 +87,8 @@ final class AppModel {
         demo = nil
         cache = CardCache(fileName: "\(fileTag)-card.json")
         noticeCache = NoticeCache(fileName: "\(fileTag)-notices.json")
+        calendarCache = CalendarCache(fileName: "\(fileTag)-calendar.json")
+        defaults = UserDefaults(suiteName: "amcc-\(fileTag)") ?? .standard
         self.service = service
     }
 
@@ -85,7 +103,9 @@ final class AppModel {
         #if DEBUG
         if let demo {
             noticeCache.clear()
+            calendarCache.clear()
             service = DemoService(demo, savedCard: cache)
+            if demo.screen == .guest { defaults.set(true, forKey: Self.guestKey) }
             await restoreSession()
             return
         }
@@ -101,20 +121,40 @@ final class AppModel {
 
     private func restoreSession() async {
         guard let service else { return }
+        features = await service.loadFeatures()
         do {
             guard try await service.hasSession() else {
-                phase = .signedOut
+                if defaults.bool(forKey: Self.guestKey) {
+                    phase = .guest
+                    await loadCentre()
+                } else {
+                    phase = .welcome
+                }
                 return
             }
             try await load()
         } catch {
             // A session is stored (hasSession throws only then, and load runs
-            // only after it), so the member is not sent back to the sign-in form.
+            // only after it), so the member is not sent back to Welcome.
             loadDidFail(error)
         }
     }
 
-    // MARK: - Signing in and out
+    // MARK: - Welcome, guests, signing in and out
+
+    /// "Browse as a guest": Schedule, News and the centre, no account.
+    func browseAsGuest() async {
+        defaults.set(true, forKey: Self.guestKey)
+        signInError = nil
+        phase = .guest
+        await loadCentre()
+    }
+
+    /// Back to the Welcome screen from guest browsing.
+    func showWelcome() {
+        defaults.set(false, forKey: Self.guestKey)
+        phase = .welcome
+    }
 
     func signIn(email: String, password: String) async {
         guard let service, !isSigningIn else { return }
@@ -132,6 +172,7 @@ final class AppModel {
             signInError = ErrorText.signIn(error)
             return
         }
+        defaults.set(false, forKey: Self.guestKey)
         do {
             try await load()
         } catch {
@@ -147,16 +188,18 @@ final class AppModel {
         await service?.signOut()
         membership = nil
         notices = []
-        noticesFailed = false
+        noticesState = .idle
         showingSavedCard = false
         cardRequest = .idle
         deletion = .idle
         signInError = nil
         lastLoaded = nil
-        phase = .signedOut
+        lastFailed = nil
+        defaults.set(false, forKey: Self.guestKey)
+        phase = .welcome
     }
 
-    // MARK: - Loading the membership
+    // MARK: - Loading
 
     private func load() async throws {
         guard let service else { return }
@@ -172,24 +215,39 @@ final class AppModel {
             showingSavedCard = false
             cache.save(snapshot)
             phase = .ready
-            await loadNotices(for: snapshot)
+            await loadCentre()
         }
         lastLoaded = Date()
     }
 
-    /// The notices never stop the card from showing: a failure keeps the
-    /// ones already on screen (or the saved ones) and says so on the tab.
-    private func loadNotices(for snapshot: MembershipSnapshot) async {
+    /// The calendar and the notices. Neither ever stops the card from
+    /// showing: a failure keeps what is on screen (or the saved copy) and the
+    /// screen says so.
+    func loadCentre() async {
         guard let service else { return }
+        let today = CentreClock(date: AppClock.now()).today
+        let signedIn = phase == .ready || phase == .notLinked
+
+        calendarState = .loading
+        do {
+            calendar = try await service.loadCalendar(from: today, to: today.adding(days: Schedule.daysAhead),
+                                                      signedIn: signedIn)
+            calendarCache.save(calendar)
+            calendarState = .loaded
+        } catch {
+            if calendar.isEmpty, let saved = calendarCache.load() { calendar = saved }
+            calendarState = .failed
+        }
+
+        noticesState = .loading
         do {
             let rows = try await service.loadAnnouncements()
-            let today = CentreClock(date: AppClock.now()).today
-            notices = NoticeBoard.notices(from: rows, for: snapshot, today: today)
-            noticesFailed = false
-            noticeCache.save(notices)
+            notices = NoticeBoard.notices(from: rows, for: membership, today: today)
+            if phase == .ready { noticeCache.save(notices) }
+            noticesState = .loaded
         } catch {
-            if notices.isEmpty { notices = noticeCache.load() ?? [] }
-            noticesFailed = true
+            if notices.isEmpty, phase == .ready { notices = noticeCache.load() ?? [] }
+            noticesState = .failed
         }
     }
 
@@ -207,7 +265,7 @@ final class AppModel {
         defer { isRetrying = false }
         do {
             guard try await service.hasSession() else {
-                phase = .signedOut
+                phase = .welcome
                 return
             }
             try await load()
@@ -219,12 +277,18 @@ final class AppModel {
     /// Pull to refresh, "Check again", and coming back to the app.
     /// A failure keeps whatever is already on screen.
     func refresh() async {
-        guard phase == .ready || phase == .notLinked else { return }
-        if showingSavedCard {
-            await reconnect()
+        switch phase {
+        case .guest:
+            await loadCentre()
+        case .ready, .notLinked:
+            if showingSavedCard {
+                await reconnect()
+                return
+            }
+            do { try await load() } catch { await loadCentre() }
+        default:
             return
         }
-        try? await load()
     }
 
     /// Coming back to the foreground: reload if the last load is a few minutes old.
@@ -238,18 +302,23 @@ final class AppModel {
         await refresh()
     }
 
-    /// The signal is back while the saved card is showing: load the live one.
-    /// If the session turns out to be gone, ask the member to sign in again.
+    /// The signal is back: load the live card (if the saved one is showing)
+    /// and anything that failed to load. A session that turns out to be gone
+    /// asks the member to sign in again.
     func reconnect() async {
-        guard showingSavedCard, let service else { return }
-        do {
-            guard try await service.hasSession() else {
-                await signOut()
-                return
+        guard let service else { return }
+        if showingSavedCard {
+            do {
+                guard try await service.hasSession() else {
+                    await signOut()
+                    return
+                }
+                try await load()
+            } catch {
+                // Still offline: keep the saved card.
             }
-            try await load()
-        } catch {
-            // Still offline: keep the saved card.
+        } else if calendarState == .failed || noticesState == .failed {
+            await loadCentre()
         }
     }
 
@@ -266,6 +335,70 @@ final class AppModel {
         } catch {
             cardRequest = .failed
         }
+    }
+
+    // MARK: - The member's own details (each screen keeps its own state)
+
+    func visits() async throws -> [CheckinRow] {
+        guard let service else { throw URLError(.cancelled) }
+        return try await service.loadVisits()
+    }
+
+    func profile() async throws -> ProfileRow {
+        guard let service else { throw URLError(.cancelled) }
+        return try await service.loadProfile()
+    }
+
+    func saveProfile(_ profile: ProfileRow) async throws {
+        guard let service, let id = membership?.memberID else { throw URLError(.cancelled) }
+        try await service.saveProfile(profile, memberID: id)
+    }
+
+    func contactPrefs() async throws -> ContactPrefs {
+        guard let service, let id = membership?.memberID else { throw URLError(.cancelled) }
+        return try await service.loadContactPrefs(memberID: id) ?? ContactPrefs()
+    }
+
+    func saveContactPrefs(_ prefs: ContactPrefs) async throws {
+        guard let service, let id = membership?.memberID else { throw URLError(.cancelled) }
+        try await service.saveContactPrefs(prefs, memberID: id)
+    }
+
+    func changePassword(_ newPassword: String) async throws {
+        guard let service else { throw URLError(.cancelled) }
+        try await service.changePassword(newPassword)
+    }
+
+    // MARK: - Joining, and members' own logins
+
+    func joinOptions() async throws -> JoinOptions {
+        guard let service else { throw URLError(.cancelled) }
+        return try await service.loadJoinOptions()
+    }
+
+    func submitSignup(_ payload: SignupPayload) async throws -> SignupReceipt {
+        guard let service else { throw URLError(.cancelled) }
+        return try await service.submitSignup(payload)
+    }
+
+    /// A member's own login (only when the server switches it on). True when
+    /// signed in straight away; false when the email must be confirmed first.
+    func createLogin(email: String, password: String) async throws -> Bool {
+        guard let service, features.selfLogin else { throw ServiceError.notOnServer }
+        let signedIn = try await service.createLogin(email: email, password: password)
+        if signedIn {
+            defaults.set(false, forKey: Self.guestKey)
+            try await load()
+        }
+        return signedIn
+    }
+
+    /// Links this login to the member's record (card number + date of birth +
+    /// the email on file), then loads the card.
+    func claimMembership(cardNumber: String, dob: CalendarDay) async throws {
+        guard let service, features.selfLogin else { throw ServiceError.notOnServer }
+        try await service.claimMembership(cardNumber: cardNumber, dob: dob)
+        try await load()
     }
 
     // MARK: - Deleting the account
@@ -307,6 +440,9 @@ final class AppModel {
         guard let saved = cache.load() else { return false }
         membership = saved
         notices = noticeCache.load() ?? []
+        if let savedCalendar = calendarCache.load() { calendar = savedCalendar }
+        calendarState = .failed
+        noticesState = .failed
         showingSavedCard = true
         phase = .ready
         return true

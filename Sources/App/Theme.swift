@@ -55,7 +55,6 @@ enum Theme {
         case .sisters: return sisters
         case .brothers: return brothers
         case .everyone: return open
-        case .privateBooking: return inkSoft
         }
     }
 
@@ -64,7 +63,15 @@ enum Theme {
         case .sisters: return sistersWash
         case .brothers: return brothersWash
         case .everyone: return openWash
-        case .privateBooking: return privateWash
+        }
+    }
+
+    /// The thin bar at the left of a calendar row.
+    static func category(_ category: CalendarItem.Category) -> Color {
+        switch category {
+        case .pool: return brothers
+        case .classes: return gold
+        case .events: return deep
         }
     }
 }

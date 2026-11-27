@@ -57,7 +57,11 @@ final class NoticeTests: XCTestCase {
         XCTAssertFalse(NoticeBoard.isFor(audience: "expiring", membership: member(expiry: today.adding(days: 31)), today: today))
         XCTAssertFalse(NoticeBoard.isFor(audience: "expiring", membership: member(expiry: today.adding(days: -1)), today: today), "already expired")
         XCTAssertFalse(NoticeBoard.isFor(audience: "expiring", membership: member(expiry: nil), today: today))
-        XCTAssertFalse(NoticeBoard.isFor(audience: "all", membership: nil, today: today), "no membership, no notices")
+        XCTAssertTrue(NoticeBoard.isFor(audience: "all", membership: nil, today: today), "a guest sees what is for everyone")
+        XCTAssertTrue(NoticeBoard.isFor(audience: nil, membership: nil, today: today))
+        XCTAssertFalse(NoticeBoard.isFor(audience: "active", membership: nil, today: today), "members only")
+        XCTAssertFalse(NoticeBoard.isFor(audience: "expiring", membership: nil, today: today))
+        XCTAssertFalse(NoticeBoard.isFor(audience: "staff", membership: nil, today: today))
     }
 
     func testTheBoardPicksSortsAndTrims() {

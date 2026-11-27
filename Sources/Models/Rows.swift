@@ -5,11 +5,12 @@ import Foundation
 // (001 members + membership_plans, 019 households + my_household_roster).
 //
 // Every query selects named columns rather than "*", so the phone never
-// receives fields it does not show (medical notes, address, emergency contact).
+// receives fields it does not show (medical notes are never read; contact
+// details only on the screen that edits them).
 
 /// A Postgres `numeric`. PostgREST sends it as a JSON number, but a string is
 /// accepted too so a change in how it is serialised cannot break sign-in.
-struct FlexibleNumber: Decodable, Equatable {
+struct FlexibleNumber: Codable, Equatable {
     let value: Double
 
     init(_ value: Double) { self.value = value }
@@ -25,6 +26,108 @@ struct FlexibleNumber: Decodable, Equatable {
             throw DecodingError.dataCorruptedError(in: container,
                 debugDescription: "Expected a number or a numeric string")
         }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
+}
+
+/// `checkins`, the member's own (RLS checkins_self_read).
+struct CheckinRow: Decodable, Equatable, Identifiable {
+    let id: String
+    let date: String?
+    let time: String?
+    let result: String?
+    let method: String?
+
+    static let columns = "id,date,time,result,method"
+
+    var day: CalendarDay? { CalendarDay(iso: date) }
+
+    /// "5:32 PM" from "17:32" or "17:32:10".
+    var timeText: String {
+        guard let hours = Schedule.hours(time) else { return "" }
+        return DateText.hourText(hours)
+    }
+
+    /// How the visit was recorded, in the member's words.
+    var methodText: String {
+        switch (method ?? "").lowercased() {
+        case "scan": return "Card scanned at the desk"
+        case "kiosk": return "Checked in at the kiosk"
+        case "name": return "Checked in by name at the desk"
+        case "manual": return "Added by the front desk"
+        default: return "Checked in"
+        }
+    }
+}
+
+/// The contact details a member may change themselves (members_update RLS;
+/// the guard trigger keeps plan, status, money and card number out of reach).
+struct ProfileRow: Codable, Equatable {
+    var email: String?
+    var phone: String?
+    var address: String?
+    var emergencyName: String?
+    var emergencyPhone: String?
+
+    static let columns = "email,phone,address,emergency_name,emergency_phone"
+
+    enum CodingKeys: String, CodingKey {
+        case email, phone, address
+        case emergencyName = "emergency_name"
+        case emergencyPhone = "emergency_phone"
+    }
+}
+
+/// `member_contact_prefs`: how the centre may contact the member.
+struct ContactPrefs: Codable, Equatable {
+    var emailOK: Bool = true
+    var smsOK: Bool = false
+    var marketingOK: Bool = false
+    /// When the member agreed to texts (kept as the record of consent).
+    var smsConsentAt: String?
+
+    static let columns = "email_ok,sms_ok,marketing_ok,sms_consent_at"
+
+    enum CodingKeys: String, CodingKey {
+        case emailOK = "email_ok"
+        case smsOK = "sms_ok"
+        case marketingOK = "marketing_ok"
+        case smsConsentAt = "sms_consent_at"
+    }
+
+    init(emailOK: Bool = true, smsOK: Bool = false, marketingOK: Bool = false, smsConsentAt: String? = nil) {
+        self.emailOK = emailOK
+        self.smsOK = smsOK
+        self.marketingOK = marketingOK
+        self.smsConsentAt = smsConsentAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        emailOK = (try c.decodeIfPresent(Bool.self, forKey: .emailOK)) ?? true
+        smsOK = (try c.decodeIfPresent(Bool.self, forKey: .smsOK)) ?? false
+        marketingOK = (try c.decodeIfPresent(Bool.self, forKey: .marketingOK)) ?? false
+        smsConsentAt = try c.decodeIfPresent(String.self, forKey: .smsConsentAt)
+    }
+}
+
+/// What the app may switch on from the server (`app_features()`); all off
+/// when the server does not have the function.
+struct AppFeatures: Decodable, Equatable {
+    /// Members may make their own app login and link it to their record.
+    var selfLogin: Bool = false
+
+    init(selfLogin: Bool = false) { self.selfLogin = selfLogin }
+
+    enum CodingKeys: String, CodingKey { case selfLogin = "self_login" }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        selfLogin = (try c.decodeIfPresent(Bool.self, forKey: .selfLogin)) ?? false
     }
 }
 

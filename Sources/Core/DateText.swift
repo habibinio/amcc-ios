@@ -50,6 +50,56 @@ enum DateText {
         String(format: "$%.2f", amount)
     }
 
+    /// "$5", or "$5.50" when there are cents.
+    static func price(_ amount: Double) -> String {
+        amount.rounded() == amount ? "$\(Int(amount))" : money(amount)
+    }
+
+    /// "Today", "Tomorrow", "Yesterday", or "Thursday 26 Nov" (with the year
+    /// when it is not this year).
+    static func dayTitle(_ day: CalendarDay, today: CalendarDay) -> String {
+        switch today.days(until: day) {
+        case 0: return "Today"
+        case 1: return "Tomorrow"
+        case -1: return "Yesterday"
+        default: return "\(dayNames[day.weekday]) \(shortDay(day, today: today))"
+        }
+    }
+
+    /// "Good morning", "Good afternoon", "Good evening" by the centre's clock.
+    static func greeting(hour: Double) -> String {
+        if hour < 12 { return "Good morning" }
+        if hour < 17 { return "Good afternoon" }
+        return "Good evening"
+    }
+
+    /// A typed date of birth: "3/14/1988", "03/14/1988", "3-14-1988" (US order),
+    /// or "1988-03-14". Nil for anything else, or a day that does not exist.
+    static func parseTypedDate(_ text: String) -> CalendarDay? {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        if t.count == 10, t.split(separator: "-").first?.count == 4, let iso = CalendarDay(iso: t) {
+            return iso
+        }
+        let parts = t.split(whereSeparator: { $0 == "/" || $0 == "-" || $0 == "." })
+        guard parts.count == 3, let m = Int(parts[0]), let d = Int(parts[1]), let y = Int(parts[2]),
+              parts[2].count == 4 else { return nil }
+        let iso = String(format: "%04d-%02d-%02d", y, m, d)
+        return CalendarDay(iso: iso)
+    }
+
+    /// "14 March 1988"
+    static func longDay(_ day: CalendarDay) -> String {
+        let names = ["January", "February", "March", "April", "May", "June", "July",
+                     "August", "September", "October", "November", "December"]
+        return "\(day.day) \(names[max(0, min(11, day.month - 1))]) \(day.year)"
+    }
+
+    /// "Tue 24 Nov" for a visit list.
+    static func visitDay(_ day: CalendarDay, today: CalendarDay) -> String {
+        let short = String(dayNames[day.weekday].prefix(3))
+        return "\(short) \(shortDay(day, today: today))"
+    }
+
     /// "3:42 PM" on the centre's clock (the web app's toLocaleTimeString).
     static func clock(_ date: Date, timeZone: TimeZone = Centre.timeZone) -> String {
         formatter("h:mm a", timeZone).string(from: date)

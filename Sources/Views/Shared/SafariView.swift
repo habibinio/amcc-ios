@@ -1,5 +1,6 @@
 import SafariServices
 import SwiftUI
+import UIKit
 
 /// The in-app browser (Safari's own view) for the centre's web pages: the
 /// policies, Help and Contact. The member reads them without leaving the app,
