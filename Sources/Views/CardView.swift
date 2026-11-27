@@ -8,6 +8,7 @@ struct CardView: View {
     @State private var familyOpen = false
     @State private var desk: DeskTopic?
     @State private var confirmSignOut = false
+    @State private var deleteOpen = false
 
     var body: some View {
         NavigationStack {
@@ -43,6 +44,10 @@ struct CardView: View {
             }
         } message: {
             Text("Your saved card is removed from this phone too.")
+        }
+        .sheet(isPresented: $deleteOpen) {
+            DeleteAccountView(membership: model.membership)
+                .environment(model)
         }
         // A phone that dims in the queue is the commonest "it won't scan".
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
@@ -125,7 +130,8 @@ struct CardView: View {
             NavigationLink {
                 AboutView()
             } label: {
-                AccountRow(title: "About the centre")
+                AccountRow(title: "About the centre",
+                           detail: Text("Hours, contact, help and policies"))
             }
             .buttonStyle(.plain)
             .padding(.top, 16)
@@ -135,6 +141,13 @@ struct CardView: View {
             }
             .buttonStyle(.plain)
             .padding(.top, 6)
+
+            Button { deleteOpen = true } label: {
+                AccountRow(title: "Delete my account", systemImage: "trash", titleColor: Theme.live)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 6)
+            .accessibilityHint("Explains what happens before anything is sent")
         }
     }
 
@@ -155,6 +168,8 @@ private struct MemberCardPanel: View {
     let canRequestNumber: Bool
     let qrSize: CGFloat
     let requestNumber: () -> Void
+    /// The member number grows with the reader's text size.
+    @ScaledMetric(relativeTo: .title2) var numberSize: CGFloat = 20.5
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -180,6 +195,9 @@ private struct MemberCardPanel: View {
                     .frame(maxWidth: qrSize)
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityElement()
+                    .accessibilityLabel("QR code of your member number, for the front-desk scanner")
+                    .accessibilityAddTraits(.isImage)
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 18)
             }
@@ -187,6 +205,8 @@ private struct MemberCardPanel: View {
             CapsLabel("Member number", color: Color(hex: 0xA6B9C9), tracking: 1.6)
                 .padding(.bottom, 5)
             numberText
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(Theme.onNavy)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 15)
@@ -201,6 +221,9 @@ private struct MemberCardPanel: View {
                     .padding(.vertical, 7)
                     .frame(height: 74)
                     .background(Theme.cardCream, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityElement()
+                    .accessibilityLabel("Barcode of your member number")
+                    .accessibilityAddTraits(.isImage)
                     .padding(.top, 18)
             } else if canRequestNumber {
                 Button(action: requestNumber) {
@@ -225,7 +248,7 @@ private struct MemberCardPanel: View {
         if membership.cardCode == nil {
             return Text(membership.cardNumberText).font(.body.weight(.semibold))
         }
-        return Text(membership.cardNumberText).font(Fonts.mono(20.5)).tracking(2.6)
+        return Text(membership.cardNumberText).font(Fonts.mono(numberSize)).tracking(2.6)
     }
 
     private var requestLabel: String {

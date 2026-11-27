@@ -44,5 +44,7 @@
 	<string>$(SUPABASE_URL)</string>
 	<key>AMCCSupabaseAnonKey</key>
 	<string>$(SUPABASE_ANON_KEY)</string>
+	<key>AMCCServerName</key>
+	<string>$(AMCC_SERVER_NAME)</string>
 </dict>
 </plist>

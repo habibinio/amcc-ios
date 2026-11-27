@@ -25,6 +25,16 @@ struct AppConfig: Equatable {
         }
     }
 
+    /// "Staging" or "Production", from AMCC_SERVER_NAME in Config/Debug.xcconfig
+    /// or Config/Release.xcconfig. About shows it unless it is Production, so
+    /// nobody mistakes a test build for the live one.
+    static func serverName(_ bundle: Bundle = .main) -> String? {
+        guard let name = (bundle.object(forInfoDictionaryKey: "AMCCServerName") as? String)?
+            .trimmingCharacters(in: .whitespaces),
+              !name.isEmpty, !name.contains("$(") else { return nil }
+        return name
+    }
+
     static func fromBundle(_ bundle: Bundle = .main) -> Result<AppConfig, Problem> {
         parse(url: bundle.object(forInfoDictionaryKey: "AMCCSupabaseURL") as? String,
               key: bundle.object(forInfoDictionaryKey: "AMCCSupabaseAnonKey") as? String)

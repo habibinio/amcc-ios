@@ -14,6 +14,28 @@ final class DemoModeTests: XCTestCase {
         XCTAssertEqual(DemoLaunch(arguments: ["x", "-AMCCDemo", "1", "-AMCCDemoScreen", "notLinked"])?.screen, .notLinked)
         XCTAssertEqual(DemoLaunch(arguments: ["x", "-AMCCDemo", "true", "-AMCCDemoScreen", "signin"])?.screen, .signIn)
         XCTAssertEqual(DemoLaunch(arguments: ["x", "-AMCCDemo", "YES", "-AMCCDemoScreen", "nonsense"])?.screen, .home)
+        XCTAssertEqual(DemoLaunch(arguments: ["x", "-AMCCDemo", "YES", "-AMCCDemoScreen", "loadfailed"])?.screen, .loadFailed)
+    }
+
+    func testTheSampleTagIsOnUnlessTurnedOff() {
+        XCTAssertEqual(DemoLaunch(arguments: ["x", "-AMCCDemo", "YES"])?.showsTag, true)
+        XCTAssertEqual(DemoLaunch(arguments: ["x", "-AMCCDemo", "YES", "-AMCCDemoTag", "YES"])?.showsTag, true)
+        XCTAssertEqual(DemoLaunch(arguments: ["x", "-AMCCDemo", "YES", "-AMCCDemoTag", "NO"])?.showsTag, false)
+        XCTAssertNil(DemoLaunch(arguments: ["x", "-AMCCDemoTag", "NO"]), "the tag flag alone is not a demo")
+    }
+
+    /// The could-not-load screen: the first load fails, "Try again" works.
+    @MainActor
+    func testTheLoadFailedDemoRecovers() async throws {
+        let demo = try XCTUnwrap(DemoLaunch(arguments: ["x", "-AMCCDemo", "YES", "-AMCCDemoScreen", "loadFailed"]))
+        let service = DemoService(demo, savedCard: CardCache(fileName: "demo-test-card.json"))
+        do {
+            _ = try await service.loadMembership()
+            XCTFail("the first load fails")
+        } catch {}
+        let second = try await service.loadMembership()
+        if case .linked = second {} else { XCTFail("the second load works") }
+        CardCache(fileName: "demo-test-card.json").clear()
     }
 
     /// The unit tests' host app is launched without the demo arguments, so

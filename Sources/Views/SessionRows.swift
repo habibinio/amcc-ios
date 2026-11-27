@@ -4,13 +4,22 @@ import SwiftUI
 struct SessionRow: View {
     let session: Session
     var state: SessionState = .upcoming
+    /// The time column grows with the reader's text size.
+    @ScaledMetric(relativeTo: .caption) var timeWidth: CGFloat = 58
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 13) {
+        // At the accessibility text sizes the time goes above the title, so
+        // the title keeps the whole width instead of a narrow column.
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 13))
+        layout {
             Text(session.time)
                 .font(.caption.weight(.bold).monospacedDigit())
                 .foregroundStyle(state == .on ? Theme.live : Theme.inkFaint)
-                .frame(width: 58, alignment: .leading)
+                .frame(width: large ? nil : timeWidth, alignment: .leading)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -18,14 +27,17 @@ struct SessionRow: View {
                     Text(session.title)
                         .font(.subheadline.weight(state == .past ? .medium : .semibold))
                         .foregroundStyle(state == .past ? Theme.inkFaint : Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                     if !session.price.isEmpty {
                         Text(session.price)
                             .font(.caption2.weight(.heavy))
                             .foregroundStyle(Theme.goldInk)
+                            .fixedSize()
                             .accessibilityLabel("Charge applies")
                     }
                     if state == .on {
                         CapsLabel("On now", color: Theme.live, tracking: 1.0)
+                            .fixedSize()
                     }
                 }
                 Text(session.rowMeta)
@@ -34,8 +46,9 @@ struct SessionRow: View {
                 AudienceChip(audience: session.audience, faded: state == .past)
                     .padding(.top, 4)
             }
-            Spacer(minLength: 0)
+            if !large { Spacer(minLength: 0) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 11)
         .background {
@@ -91,6 +104,8 @@ struct BandHeader: View {
 
 /// The red "Now" rule across the day.
 struct NowLine: View {
+    @ScaledMetric(relativeTo: .caption) var timeWidth: CGFloat = 58
+
     var body: some View {
         HStack(spacing: 13) {
             Text("Now")
@@ -98,7 +113,7 @@ struct NowLine: View {
                 .tracking(1.1)
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.live)
-                .frame(width: 58, alignment: .leading)
+                .frame(width: timeWidth, alignment: .leading)
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(LinearGradient(colors: [Theme.live, Theme.live.opacity(0.18)],

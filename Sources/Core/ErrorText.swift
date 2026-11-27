@@ -37,6 +37,21 @@ enum ErrorText {
     }
 }
 
+/// Errors the app's own service layer raises.
+enum ServiceError: Error, Equatable {
+    /// The server has no such function yet (e.g. request_account_deletion()
+    /// before its migration is applied). The screen offers another way.
+    case notOnServer
+}
+
+enum ServerErrors {
+    /// PostgREST answers a call to a function it does not know with code
+    /// PGRST202 (HTTP 404); Postgres itself says 42883 (undefined function).
+    static func isMissingFunction(code: String?, httpStatus: Int?) -> Bool {
+        code == "PGRST202" || code == "42883" || httpStatus == 404
+    }
+}
+
 enum NetworkErrors {
     /// True when the request failed for want of a connection, as opposed to
     /// the server saying no. Looks through wrapped (underlying) errors too.

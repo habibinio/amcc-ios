@@ -14,7 +14,9 @@ protocol MemberService: AnyObject {
     func signIn(email: String, password: String) async throws
     func signOut() async
     func loadMembership() async throws -> MembershipLoad
+    func loadAnnouncements() async throws -> [AnnouncementRow]
     func issueMyCard() async throws
+    func requestAccountDeletion() async throws -> DeletionReceipt
 }
 
 /// Every server call the app makes. Anon key plus the member's own session
@@ -85,10 +87,44 @@ final class SupabaseService: MemberService {
                                                roster: roster, plan: plan))
     }
 
+    /// The centre's sent announcements, newest first. NoticeBoard decides
+    /// which of them are for this member.
+    func loadAnnouncements() async throws -> [AnnouncementRow] {
+        let response = try await client
+            .from("announcements")
+            .select(AnnouncementRow.columns)
+            .eq("status", value: "sent")
+            .order("date", ascending: false)
+            .limit(NoticeBoard.limit)
+            .execute()
+        return try Rows.decode([AnnouncementRow].self, from: response.data)
+    }
+
     /// issue_my_card(): a digital card number for the caller's own record,
     /// only if they have none. Calling it twice is harmless.
     func issueMyCard() async throws {
         _ = try await client.rpc("issue_my_card").execute()
+    }
+
+    /// request_account_deletion(): files the caller's own request (one open
+    /// request per login; a second call returns the first). Deletes nothing
+    /// itself: the centre finishes it. Throws ServiceError.notOnServer when
+    /// the server does not have the function yet.
+    func requestAccountDeletion() async throws -> DeletionReceipt {
+        do {
+            let response = try await client.rpc("request_account_deletion").execute()
+            return try Rows.decode(DeletionReceipt.self, from: response.data)
+        } catch let error as PostgrestError {
+            if ServerErrors.isMissingFunction(code: error.code, httpStatus: nil) {
+                throw ServiceError.notOnServer
+            }
+            throw error
+        } catch let error as HTTPError {
+            if ServerErrors.isMissingFunction(code: nil, httpStatus: error.response.statusCode) {
+                throw ServiceError.notOnServer
+            }
+            throw error
+        }
     }
 
     private func firstRow<T: Decodable>(_ type: T.Type, from table: String,

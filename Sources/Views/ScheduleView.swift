@@ -6,6 +6,7 @@ struct ScheduleView: View {
     @State private var weekOffset = 0
     @State private var picked = CentreClock(date: AppClock.now()).weekday
     @State private var detail: Session?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -13,8 +14,13 @@ struct ScheduleView: View {
 
             VStack(spacing: 0) {
                 Masthead("The week")
-                weekBar(today: today)
-                dayPicker(today: today)
+                // Seven day buttons share one row: past the largest standard
+                // text size they stop growing (VoiceOver reads them in full).
+                Group {
+                    weekBar(today: today)
+                    dayPicker(today: today)
+                }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 Rectangle().fill(Theme.hair).frame(height: 1)
 
                 ScrollView {
@@ -125,8 +131,13 @@ struct ScheduleView: View {
         let sessions = Timetable.sessions(weekday: picked, weekOffset: weekOffset)
         let isToday = date == today
 
+        let large = dynamicTypeSize.isAccessibilitySize
+        let header = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+            header {
                 (Text(DateText.dayNames[picked])
                     + Text(isToday ? " · Today" : " · \(date.day) \(DateText.monthName(date))")
                         .foregroundColor(isToday ? Theme.live : Theme.ink))
@@ -135,7 +146,7 @@ struct ScheduleView: View {
                     .textCase(.uppercase)
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
+                if !large { Spacer(minLength: 0) }
                 CapsLabel("\(sessions.count) session\(sessions.count == 1 ? "" : "s")")
             }
             .padding(.horizontal, 20)

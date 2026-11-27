@@ -1,0 +1,24 @@
+// Release builds: TestFlight and the App Store. They talk to PRODUCTION,
+// where the members are. The TestFlight workflow checks the built app points
+// here before it uploads anything.
+//
+// Only the PUBLIC anon key belongs here (it ships inside every copy of the
+// app, so anyone can read it). Row Level Security on the server is what keeps
+// each member to their own record. Never put a service_role or sb_secret_ key
+// here: the app refuses to start with one.
+//
+// xcconfig reads "//" as the start of a comment, so the URL is written
+// without "https://" (the app adds it).
+
+SUPABASE_URL = mnfphphvplzlhgcoincb.supabase.co
+SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1uZnBocGh2cGx6bGhnY29pbmNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM4NzcyMzUsImV4cCI6MjA5OTQ1MzIzNX0.KnSDrG9IG9f5kqcbHuLATgPmD2qswsL-6qaxWstQehQ
+AMCC_SERVER_NAME = Production
+
+// The bundle id: a placeholder until the App Store Connect record exists.
+// Change it here (both files) once the owner picks it; the Appetize steps in
+// .github/workflows/ios.yml look the app up by it too.
+AMCC_BUNDLE_ID = org.amcc.member
+
+// Optional, gitignored: a Mac's own override of the values above
+// (see Config.example.xcconfig). CI writes it empty.
+#include? "Config.local.xcconfig"

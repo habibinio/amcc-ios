@@ -104,6 +104,32 @@ struct PlanRow: Decodable, Equatable {
     }
 }
 
+/// `announcements` (RLS ann_public_read: rows with status 'sent').
+/// `audience` is 'all', 'active', 'expiring' or 'staff'; NoticeBoard picks.
+struct AnnouncementRow: Decodable, Equatable {
+    let id: String
+    let date: String?
+    let title: String?
+    let type: String?
+    let audience: String?
+    let body: String?
+
+    static let columns = "id,date,title,type,audience,body"
+}
+
+/// What `rpc('request_account_deletion')` answers: the request, the day it
+/// was made (Toledo time), and whether it was already open before this call.
+struct DeletionReceipt: Decodable, Equatable {
+    let id: String
+    let requestedOn: String?
+    let already: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, already
+        case requestedOn = "requested_on"
+    }
+}
+
 enum Rows {
     /// The app decodes response bodies itself with a plain decoder, so the
     /// CodingKeys above are the single source of truth for column names

@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The centre's posted hours and a few plain facts about the app. Nothing
-/// here is invented: the web app's phone, email and address are still
-/// placeholders, so they are left out until the centre supplies them.
+/// The centre's contact details, posted hours, the help and policy pages,
+/// and a few plain facts about the app. The contact details are the ones the
+/// live Contact and Privacy pages print.
 struct AboutView: View {
+    @State private var page: OpenPage?
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -20,6 +22,24 @@ struct AboutView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
+
+                SectionHeader("Contact")
+                VStack(spacing: 6) {
+                    Link(destination: Centre.mapsURL) {
+                        LinkRow(title: Centre.street, detail: Centre.cityLine, systemImage: "map")
+                    }
+                    .accessibilityHint("Opens Maps")
+                    Link(destination: Centre.phoneURL) {
+                        LinkRow(title: Centre.phone, detail: "Front desk", systemImage: "phone")
+                    }
+                    .accessibilityHint("Calls the centre")
+                    Link(destination: Centre.emailURL) {
+                        LinkRow(title: Centre.email, detail: "Email", systemImage: "envelope")
+                    }
+                    .accessibilityHint("Writes an email to the centre")
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
 
                 SectionHeader("Opening hours")
                 VStack(spacing: 0) {
@@ -60,6 +80,21 @@ struct AboutView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 10)
 
+                SectionHeader("Help and policies")
+                VStack(spacing: 6) {
+                    ForEach(WebPage.allCases) { target in
+                        Button {
+                            page = OpenPage(target)
+                        } label: {
+                            LinkRow(title: target.title, systemImage: "arrow.up.right.square")
+                        }
+                        .accessibilityAddTraits(.isLink)
+                        .accessibilityHint("Opens the page on the centre's website")
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+
                 SectionHeader("Your membership")
                 Text(DeskTopic.note)
                     .font(.footnote)
@@ -68,9 +103,10 @@ struct AboutView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 4)
 
-                Text("Version \(Self.version)")
+                Text(Self.versionLine)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(Theme.inkFaint)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 28)
             }
@@ -80,12 +116,19 @@ struct AboutView: View {
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        .webPageSheet($page)
     }
 
-    private static var version: String {
+    /// "Version 1.0.0 (12)", plus the server on any build that is not the
+    /// live one ("Version 1.0.0 (12) · Staging server").
+    private static var versionLine: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "\(short) (\(build))"
+        var line = "Version \(short) (\(build))"
+        if let server = AppConfig.serverName(), server.lowercased() != "production" {
+            line += " · \(server) server"
+        }
+        return line
     }
 }

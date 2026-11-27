@@ -5,6 +5,17 @@ enum Centre {
     static let name = "Al-Madinah Community Center"
     static let place = "Toledo, Ohio"
 
+    // The centre's public contact, as the live Contact and Privacy pages
+    // print it (GymInsight Settings -> Contact Info, chosen by the owner).
+    static let street = "5424 Airport Hwy"
+    static let cityLine = "Toledo, OH 43615"
+    static let phone = "(419) 776-1933"
+    static let email = "info@al-madinahcc.com"
+
+    static let phoneURL = URL(string: "tel:+14197761933")!
+    static let emailURL = URL(string: "mailto:info@al-madinahcc.com")!
+    static let mapsURL = URL(string: "https://maps.apple.com/?address=5424%20Airport%20Hwy,%20Toledo,%20OH%2043615&q=Al-Madinah%20Community%20Center")!
+
     /// The centre's own clock. "Today", "on now" and the opening hours are
     /// read in Toledo time whatever time zone the phone is set to, so a member
     /// travelling still sees the centre's day, not theirs.

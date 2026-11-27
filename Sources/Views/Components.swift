@@ -91,6 +91,7 @@ extension Masthead where Extra == EmptyView {
 struct SectionHeader: View {
     let title: String
     var trailing: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(_ title: String, trailing: String? = nil) {
         self.title = title
@@ -98,14 +99,19 @@ struct SectionHeader: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        // The count goes under the title at the accessibility text sizes.
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        layout {
             Text(title)
                 .font(Fonts.serif(14.5, relativeTo: .headline))
                 .tracking(2.1)
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
+            if !large { Spacer(minLength: 0) }
             if let trailing { CapsLabel(trailing) }
         }
         .padding(.horizontal, 20)
@@ -161,13 +167,14 @@ struct AccountRow: View {
     let title: String
     var detail: Text?
     var systemImage: String = "chevron.right"
+    var titleColor: Color = Theme.ink
 
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(titleColor)
                     .multilineTextAlignment(.leading)
                 if let detail {
                     detail
@@ -271,6 +278,44 @@ struct GoldButtonStyle: ButtonStyle {
                 .opacity(isEnabled ? 1 : 0.6)
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
         }
+    }
+}
+
+/// The full-width red button for the one destructive step ("Delete my
+/// account"). White on the app's red is 5.2:1.
+struct DangerButtonStyle: ButtonStyle {
+    func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        DangerButtonBody(configuration: configuration)
+    }
+
+    private struct DangerButtonBody: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) var isEnabled
+
+        var body: some View {
+            configuration.label
+                .font(.footnote.weight(.heavy))
+                .tracking(1.4)
+                .textCase(.uppercase)
+                .foregroundStyle(Color.white)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 20)
+                .padding(15)
+                .background(Theme.live, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                .opacity(isEnabled ? 1 : 0.6)
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+        }
+    }
+}
+
+/// A row on the About screen that opens a web page, a call, an email or Maps.
+struct LinkRow: View {
+    let title: String
+    var detail: String?
+    let systemImage: String
+
+    var body: some View {
+        AccountRow(title: title, detail: detail.map { Text($0) }, systemImage: systemImage)
     }
 }
 
