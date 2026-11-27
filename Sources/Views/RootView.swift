@@ -26,6 +26,8 @@ struct RootView: View {
                 SignInView()
             case .notLinked:
                 NotLinkedView()
+            case .loadFailed(let message):
+                LoadFailedView(message: message)
             case .ready:
                 MainTabView()
             }

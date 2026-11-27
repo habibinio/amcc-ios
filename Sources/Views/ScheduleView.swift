@@ -13,8 +13,13 @@ struct ScheduleView: View {
 
             VStack(spacing: 0) {
                 Masthead("The week")
-                weekBar(today: today)
-                dayPicker(today: today)
+                // Seven day buttons share one row: past the largest standard
+                // text size they stop growing (VoiceOver reads them in full).
+                Group {
+                    weekBar(today: today)
+                    dayPicker(today: today)
+                }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 Rectangle().fill(Theme.hair).frame(height: 1)
 
                 ScrollView {

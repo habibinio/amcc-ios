@@ -22,7 +22,9 @@ struct AMCCApp: App {
                 .environment(connectivity)
                 .environment(notices)
                 .onAppear {
-                    if DemoLaunch.current != nil { SampleDataMarker.show() }
+                    #if DEBUG
+                    if let demo = DemoLaunch.current, demo.showsTag { SampleDataMarker.show() }
+                    #endif
                 }
         }
     }

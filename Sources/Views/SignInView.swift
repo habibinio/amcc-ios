@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Email and password sign-in (Supabase Auth), on the brand screen.
 /// There is no sign-up here: the front desk creates and links accounts.
@@ -50,7 +51,21 @@ struct SignInView: View {
                 }
                 .buttonStyle(GoldButtonStyle())
                 .disabled(model.isSigningIn)
+
+                Text("Your login comes from the front desk. Forgotten your password? Ask at the desk.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.splashSoft)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+
+                PolicyLinksFooter()
+                    .padding(.top, 4)
             }
+        }
+        // VoiceOver reads a new error out loud; it would not notice it otherwise.
+        .onChange(of: model.signInError) { _, error in
+            if let error { UIAccessibility.post(notification: .announcement, argument: error) }
         }
     }
 
@@ -80,6 +95,7 @@ private struct SplashField: ViewModifier {
 struct NotLinkedView: View {
     @Environment(AppModel.self) private var model
     @State private var checking = false
+    @State private var deleteOpen = false
 
     var body: some View {
         BrandBackdrop {
@@ -109,7 +125,71 @@ struct NotLinkedView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .disabled(checking)
+
+                Button {
+                    deleteOpen = true
+                } label: {
+                    Text("Delete this login")
+                        .font(.footnote.weight(.semibold))
+                        .underline()
+                        .foregroundStyle(Theme.splashSoft)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
+                }
+
+                PolicyLinksFooter()
             }
         }
+        .sheet(isPresented: $deleteOpen) {
+            DeleteAccountView(membership: nil)
+                .environment(model)
+        }
+    }
+}
+
+/// Signed in, but the membership did not load and no card is saved on the
+/// phone (a first launch with no signal, or the server had a problem).
+/// The member is not sent back to the sign-in form: the login is fine.
+struct LoadFailedView: View {
+    let message: String
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        BrandBackdrop {
+            VStack(spacing: 10) {
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 4)
+
+                Button {
+                    Task { await model.retry() }
+                } label: {
+                    if model.isRetrying {
+                        ProgressView().tint(Theme.splashButtonText)
+                            .accessibilityLabel("Trying again")
+                    } else {
+                        Text("Try again")
+                    }
+                }
+                .buttonStyle(GoldButtonStyle())
+                .disabled(model.isRetrying)
+
+                Button {
+                    Task { await model.signOut() }
+                } label: {
+                    Text("Sign out")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.splashSoft)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
+                }
+
+                PolicyLinksFooter()
+            }
+        }
+        .onAppear { UIAccessibility.post(notification: .announcement, argument: message) }
     }
 }

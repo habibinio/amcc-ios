@@ -5,12 +5,17 @@
 # `gh workflow run ios.yml`): it also walks every screen in demo mode (sample
 # data, no network), keeps a screenshot of each, and publishes the same
 # simulator build to Appetize so the app can be tried in a browser.
-#   screenshots        every screen on a current iPhone (+ an iPhone SE set)
+#   screenshots        every screen on a current iPhone (+ an iPhone SE set),
+#                      large-text shots and the accessibility audit report
+#   store-screenshots  the App Store set on the largest iPhone, when asked for
 #   walkthrough-video  the tour as a screen recording, when asked for
 #
-# Signing: none. Simulator builds need no Apple account. Shipping to
-# TestFlight needs a separate job with signing secrets, added once the
-# Apple Developer account and bundle id exist.
+# Debug builds (all of these) talk to the STAGING Supabase project
+# (Config/Debug.xcconfig); nothing here can reach production.
+#
+# Signing: none. Simulator builds need no Apple account. TestFlight is
+# .github/workflows/testflight.yml, which signs only once the App Store
+# Connect secrets exist.
 
 name: iOS
 
@@ -30,6 +35,10 @@ on:
         default: false
       video:
         description: "Record the tour as a video"
+        type: boolean
+        default: false
+      store_screens:
+        description: "Also make the App Store screenshots on the largest iPhone (adds about 5 minutes)"
         type: boolean
         default: false
       appetize:
@@ -81,11 +90,11 @@ jobs:
           brew install xcodegen
           xcodegen --version
 
-      # Optional. The tests never touch the server. With the two repo
-      # secrets set, the built app can sign in; without them it builds and
-      # says on launch that it has no server settings. Only the PUBLIC anon
-      # key belongs here, never service_role.
-      - name: Write server settings (optional)
+      # The Debug build talks to STAGING (Config/Debug.xcconfig). Optional
+      # override: the repo secrets SUPABASE_URL + SUPABASE_ANON_KEY (PUBLIC
+      # anon key only, never service_role). The unit tests never touch a server.
+      - name: Write server settings (optional override)
+        id: server
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -94,11 +103,13 @@ jobs:
             # xcconfig reads "//" as a comment; the app accepts a bare host.
             host="${SUPABASE_URL#https://}"
             host="${host%/}"
-            printf 'SUPABASE_URL = %s\nSUPABASE_ANON_KEY = %s\n' "$host" "$SUPABASE_ANON_KEY" > Config/Config.local.xcconfig
-            echo "Server settings written from repository secrets."
+            printf 'SUPABASE_URL = %s\nSUPABASE_ANON_KEY = %s\nAMCC_SERVER_NAME = Custom\n' "$host" "$SUPABASE_ANON_KEY" > Config/Config.local.xcconfig
+            echo "Server settings written from repository secrets (they override staging)."
+            echo "kind=custom" >> "$GITHUB_OUTPUT"
           else
             : > Config/Config.local.xcconfig
-            echo "No server secrets set; building without server settings."
+            echo "No override; the Debug build talks to the staging project."
+            echo "kind=staging" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Generate the Xcode project
@@ -144,9 +155,12 @@ jobs:
                    // ([ $pool[] | select(.name | test("SE") | not) ] | first)
                    // $pool[0]) as $main
                 | ([ $pool[] | select(.name | startswith("iPhone SE")) ] | first) as $se
-                | "\($main.udid)|\($main.name)|\($se.udid // "")|\($se.name // "")"
+                | (([ "iPhone 16 Pro Max", "iPhone 17 Pro Max", "iPhone 15 Pro Max", "iPhone 16 Plus" ]
+                    | map(. as $n | $pool[] | select(.name == $n)) | first)
+                   // ([ $pool[] | select(.name | test("Pro Max")) ] | first)) as $max
+                | "\($main.udid)|\($main.name)|\($se.udid // "")|\($se.name // "")|\($max.udid // "")|\($max.name // "")"
               end' devices.json)
-          IFS='|' read -r udid name se_udid se_name <<< "$pick"
+          IFS='|' read -r udid name se_udid se_name max_udid max_name <<< "$pick"
           if [ -z "$udid" ]; then
             echo "::error::No iPhone simulator with iOS 17 or later on this runner."
             xcrun simctl list devices available
@@ -158,11 +172,16 @@ jobs:
           else
             echo "::notice::No iPhone SE simulator on this runtime; skipping the small-screen set."
           fi
+          if [ -n "$max_udid" ]; then
+            echo "Largest iPhone (App Store set): $max_name ($max_udid)"
+          fi
           {
             echo "udid=$udid"
             echo "name=$name"
             echo "se_udid=$se_udid"
             echo "se_name=$se_name"
+            echo "max_udid=$max_udid"
+            echo "max_name=$max_name"
           } >> "$GITHUB_OUTPUT"
 
       - name: Build
@@ -176,6 +195,12 @@ jobs:
             -clonedSourcePackagesDirPath .spm \
             -skipPackagePluginValidation -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO
+
+      # Version, icon, launch screen, privacy manifest, encryption flag, no
+      # unused permission strings, and the staging server. Seconds.
+      - name: Check the app bundle
+        run: |
+          bash .github/check-bundle.sh "$DERIVED_DATA/Build/Products/Debug-iphonesimulator/AMCC.app" "${{ steps.server.outputs.kind }}"
 
       - name: Run unit tests
         run: |
@@ -197,7 +222,7 @@ jobs:
       # build/screens-direct as a fallback. Helpers: .github/ci-tour.sh.
       - name: Run the screen tour
         if: env.PHOTO_RUN == 'true'
-        timeout-minutes: 25
+        timeout-minutes: 35
         env:
           UDID: ${{ steps.sim.outputs.udid }}
           RECORD_VIDEO: ${{ inputs.video }}
@@ -236,14 +261,29 @@ jobs:
           tour "$SE_UDID" short se build/UI-se.xcresult
           "$simctl" shutdown "$SE_UDID" || true
 
+      # The App Store set (UITests test11StoreScreens) on the largest iPhone,
+      # whose screenshots are the 6.9-inch size App Store Connect asks for.
+      # Time-boxed, and it cannot fail the job.
+      - name: Run the App Store screenshot set (largest iPhone)
+        if: env.PHOTO_RUN == 'true' && inputs.store_screens && steps.sim.outputs.max_udid != ''
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          MAX_UDID: ${{ steps.sim.outputs.max_udid }}
+        run: |
+          source .github/ci-tour.sh
+          prepare_device "$MAX_UDID"
+          tour "$MAX_UDID" store "" build/UI-store.xcresult
+          "$simctl" shutdown "$MAX_UDID" || true
+
       # xcresulttool (Xcode 16) exports each attachment as <uuid>.png plus a
       # manifest.json; the manifest's suggestedHumanReadableName is the
       # attachment's name with "_<n>_<uuid>" added, which is stripped here.
       - name: Collect the screenshots
         if: always() && env.PHOTO_RUN == 'true'
         run: |
-          mkdir -p build/screenshots build/exported build/screens-direct
-          for bundle in build/UI.xcresult build/UI-se.xcresult; do
+          mkdir -p build/screenshots build/exported build/screens-direct build/store-screenshots
+          for bundle in build/UI.xcresult build/UI-se.xcresult build/UI-store.xcresult; do
             [ -d "$bundle" ] || continue
             out="build/exported/$(basename "$bundle" .xcresult)"
             if ! xcrun xcresulttool export attachments --path "$bundle" --output-path "$out"; then
@@ -268,6 +308,10 @@ jobs:
             echo "::warning::The result-bundle export has fewer screenshots ($exported) than the tour wrote ($direct); adding the missing ones."
             cp -n build/screens-direct/*.png build/screenshots/ 2> /dev/null || true
           fi
+          # The accessibility audit report rides along with the pictures.
+          cp build/screens-direct/*.txt build/screenshots/ 2> /dev/null || true
+          # The App Store set goes in an artifact of its own, with its sizes.
+          mv build/screenshots/store-*.png build/store-screenshots/ 2> /dev/null || true
           total=$(find build/screenshots -name '*.png' | wc -l | tr -d ' ')
           {
             echo "### Screenshots: $total"
@@ -277,6 +321,26 @@ jobs:
             echo '```'
             ls build/screenshots
             echo '```'
+            if [ -f build/screenshots/accessibility-audit.txt ]; then
+              echo
+              echo "### Accessibility audit: $(($(wc -l < build/screenshots/accessibility-audit.txt) - 1)) issue(s)"
+              echo
+              echo '```'
+              head -n 60 build/screenshots/accessibility-audit.txt
+              echo '```'
+            fi
+            store=$(find build/store-screenshots -name '*.png' | wc -l | tr -d ' ')
+            if [ "$store" -gt 0 ]; then
+              echo
+              echo "### App Store screenshots: $store (artifact **store-screenshots**)"
+              echo
+              echo '```'
+              for f in build/store-screenshots/*.png; do
+                echo "$(basename "$f")  $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/ {print $2}' | paste -sd x -)"
+              done
+              echo '```'
+              echo "App Store Connect takes 1320x2868 or 1290x2796 for the 6.9-inch iPhone slot."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload screenshots
@@ -285,6 +349,14 @@ jobs:
         with:
           name: screenshots
           path: build/screenshots
+          if-no-files-found: warn
+
+      - name: Upload App Store screenshots
+        if: always() && env.PHOTO_RUN == 'true' && inputs.store_screens
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-screenshots
+          path: build/store-screenshots
           if-no-files-found: warn
 
       - name: Upload walk-through video
@@ -354,7 +426,7 @@ jobs:
         env:
           APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
           APPETIZE_PUBLIC_KEY: ${{ vars.APPETIZE_PUBLIC_KEY }}
-          HAS_SERVER_SETTINGS: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_ANON_KEY != '' }}
+          SERVER_KIND: ${{ steps.server.outputs.kind }}
         run: |
           api="https://api.appetize.io/v1/apps"
           zip="build/AMCC-simulator.zip"
@@ -449,11 +521,13 @@ jobs:
             echo "- Demo, the sign-in form (any email signs in): $base?$view&launchArgs=$(args -AMCCDemo YES -AMCCDemoScreen signIn)"
             echo "- Demo, signed in but not linked: $base?$view&launchArgs=$(args -AMCCDemo YES -AMCCDemoScreen notLinked)"
             echo "- Demo, no signal (the saved card): $base?$view&launchArgs=$(args -AMCCDemo YES -AMCCDemoScreen offline)"
+            echo "- Demo, the membership did not load (\"Try again\" works): $base?$view&launchArgs=$(args -AMCCDemo YES -AMCCDemoScreen loadFailed)"
+            echo "- Demo, large text: $base?$view&launchArgs=$(args -AMCCDemo YES -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL)"
             echo "- Normal launch, the real sign-in: $base?$view"
-            if [ "$HAS_SERVER_SETTINGS" = true ]; then
-              echo "  (this build carries the SUPABASE_URL / SUPABASE_ANON_KEY settings, so real accounts can sign in)"
+            if [ "$SERVER_KIND" = custom ]; then
+              echo "  (this build carries the SUPABASE_URL / SUPABASE_ANON_KEY repository secrets: it talks to that project)"
             else
-              echo "  (no SUPABASE_URL / SUPABASE_ANON_KEY secrets yet, so this one says the build has no server settings)"
+              echo "  (talks to the STAGING project: sign in with a staging test login; production is never used by a preview)"
             fi
             if [ -z "$APPETIZE_PUBLIC_KEY" ]; then
               echo

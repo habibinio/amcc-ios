@@ -13,40 +13,79 @@ final class AppModel {
         case signedOut
         /// Signed in, but the account is not linked to a membership.
         case notLinked
+        /// Signed in, but the membership could not be loaded and there is no
+        /// saved card to fall back on. "Try again" or "Sign out".
+        case loadFailed(String)
         case ready
     }
 
     enum CardRequest: Equatable { case idle, working, failed }
 
+    /// "Delete my account" (request_account_deletion()).
+    enum DeletionState: Equatable {
+        case idle
+        case working
+        /// Filed. `on` is the day it was first asked for; `already` when an
+        /// earlier request was still open.
+        case sent(on: CalendarDay?, already: Bool)
+        case offline
+        /// Could not be filed from the app. `emailOnly` when the server has no
+        /// such function yet, so email is the way to ask.
+        case failed(emailOnly: Bool)
+    }
+
     private(set) var phase: Phase = .starting
     private(set) var membership: MembershipSnapshot?
+    /// The centre's notices for this member, newest first.
+    private(set) var notices: [Notice] = []
+    /// True when the last attempt to load the notices failed.
+    private(set) var noticesFailed = false
     /// True when the card on screen is the copy saved on the phone (no signal).
     private(set) var showingSavedCard = false
     private(set) var isSigningIn = false
+    private(set) var isRetrying = false
     private(set) var cardRequest: CardRequest = .idle
+    private(set) var deletion: DeletionState = .idle
     var signInError: String?
 
     @ObservationIgnored private var service: (any MemberService)?
     @ObservationIgnored private var lastLoaded: Date?
     private let demo: DemoLaunch?
     private let cache: CardCache
+    private let noticeCache: NoticeCache
 
     /// `demo` is set only by a Debug build launched with -AMCCDemo YES.
-    /// It keeps its own saved card so it never touches a real member's.
+    /// It keeps its own saved card and notices so it never touches a real member's.
     init(demo: DemoLaunch? = nil) {
         self.demo = demo
         cache = demo == nil ? CardCache() : CardCache(fileName: "demo-card.json")
+        noticeCache = demo == nil ? NoticeCache() : NoticeCache(fileName: "demo-notices.json")
+    }
+
+    /// For the unit tests: a model on a stand-in service, with files of its own.
+    init(service: any MemberService, fileTag: String) {
+        demo = nil
+        cache = CardCache(fileName: "\(fileTag)-card.json")
+        noticeCache = NoticeCache(fileName: "\(fileTag)-notices.json")
+        self.service = service
     }
 
     // MARK: - Launch
 
     func start() async {
         guard phase == .starting else { return }
+        if service != nil {
+            await restoreSession()
+            return
+        }
+        #if DEBUG
         if let demo {
+            noticeCache.clear()
             service = DemoService(demo, savedCard: cache)
             await restoreSession()
             return
         }
+        #endif
         switch AppConfig.fromBundle() {
         case .failure(let problem):
             phase = .notConfigured(problem.message)
@@ -65,9 +104,9 @@ final class AppModel {
             }
             try await load()
         } catch {
-            if NetworkErrors.isOffline(error), showSavedCard() { return }
-            signInError = NetworkErrors.isOffline(error) ? ErrorText.offline : ErrorText.couldNotLoad
-            phase = .signedOut
+            // A session is stored (hasSession throws only then, and load runs
+            // only after it), so the member is not sent back to the sign-in form.
+            loadDidFail(error)
         }
     }
 
@@ -92,16 +131,22 @@ final class AppModel {
         do {
             try await load()
         } catch {
-            signInError = NetworkErrors.isOffline(error) ? ErrorText.offline : ErrorText.couldNotLoad
+            // Signed in, but the membership did not load: say so and offer
+            // "Try again" rather than asking for the password a second time.
+            loadDidFail(error)
         }
     }
 
     func signOut() async {
         cache.clear()
+        noticeCache.clear()
         await service?.signOut()
         membership = nil
+        notices = []
+        noticesFailed = false
         showingSavedCard = false
         cardRequest = .idle
+        deletion = .idle
         signInError = nil
         lastLoaded = nil
         phase = .signedOut
@@ -114,15 +159,56 @@ final class AppModel {
         switch try await service.loadMembership() {
         case .notLinked:
             membership = nil
+            notices = []
             cache.clear()
+            noticeCache.clear()
             phase = .notLinked
         case .linked(let snapshot):
             membership = snapshot
             showingSavedCard = false
             cache.save(snapshot)
             phase = .ready
+            await loadNotices(for: snapshot)
         }
         lastLoaded = Date()
+    }
+
+    /// The notices never stop the card from showing: a failure keeps the
+    /// ones already on screen (or the saved ones) and says so on the tab.
+    private func loadNotices(for snapshot: MembershipSnapshot) async {
+        guard let service else { return }
+        do {
+            let rows = try await service.loadAnnouncements()
+            let today = CentreClock(date: AppClock.now()).today
+            notices = NoticeBoard.notices(from: rows, for: snapshot, today: today)
+            noticesFailed = false
+            noticeCache.save(notices)
+        } catch {
+            if notices.isEmpty { notices = noticeCache.load() ?? [] }
+            noticesFailed = true
+        }
+    }
+
+    private func loadDidFail(_ error: Error) {
+        let offline = NetworkErrors.isOffline(error)
+        if offline, showSavedCard() { return }
+        phase = .loadFailed(offline ? ErrorText.offline : ErrorText.couldNotLoad)
+    }
+
+    /// "Try again" on the could-not-load screen.
+    func retry() async {
+        guard case .loadFailed = phase, let service, !isRetrying else { return }
+        isRetrying = true
+        defer { isRetrying = false }
+        do {
+            guard try await service.hasSession() else {
+                phase = .signedOut
+                return
+            }
+            try await load()
+        } catch {
+            loadDidFail(error)
+        }
     }
 
     /// Pull to refresh, "Check again", and coming back to the app.
@@ -138,6 +224,10 @@ final class AppModel {
 
     /// Coming back to the foreground: reload if the last load is a few minutes old.
     func refreshIfStale() async {
+        if case .loadFailed = phase {
+            await retry()
+            return
+        }
         if let lastLoaded, Date().timeIntervalSince(lastLoaded) < 300 { return }
         await refresh()
     }
@@ -172,11 +262,45 @@ final class AppModel {
         }
     }
 
+    // MARK: - Deleting the account
+
+    /// "Delete my account": files the request with the centre. The phone signs
+    /// out when the member presses Done on the confirmation (finishDeletion).
+    func requestAccountDeletion() async {
+        guard let service, deletion != .working else { return }
+        deletion = .working
+        do {
+            let receipt = try await service.requestAccountDeletion()
+            deletion = .sent(on: CalendarDay(iso: receipt.requestedOn), already: receipt.already)
+        } catch {
+            if NetworkErrors.isOffline(error) {
+                deletion = .offline
+            } else {
+                deletion = .failed(emailOnly: (error as? ServiceError) == .notOnServer)
+            }
+        }
+    }
+
+    /// Opening the screen again starts from the explanation, unless the
+    /// request has already gone (then it shows the confirmation).
+    func resetDeletionIfNotSent() {
+        switch deletion {
+        case .sent, .working: return
+        default: deletion = .idle
+        }
+    }
+
+    /// Done on the confirmation: sign out and forget the saved card.
+    func finishDeletion() async {
+        await signOut()
+    }
+
     // MARK: - Offline
 
     private func showSavedCard() -> Bool {
         guard let saved = cache.load() else { return false }
         membership = saved
+        notices = noticeCache.load() ?? []
         showingSavedCard = true
         phase = .ready
         return true

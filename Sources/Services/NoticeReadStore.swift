@@ -29,7 +29,7 @@ final class NoticeReadStore {
     }
 
     /// The count on the Notices tab: shown notices that still look new.
-    func unreadCount(today: CalendarDay) -> Int {
-        NoticeBoard.current(today: today).filter { isUnread($0, today: today) }.count
+    func unreadCount(_ notices: [Notice], today: CalendarDay) -> Int {
+        NoticeBoard.current(notices, today: today).filter { isUnread($0, today: today) }.count
     }
 }

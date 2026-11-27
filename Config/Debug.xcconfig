@@ -1,0 +1,24 @@
+// Debug builds: the simulator, the unit tests, the screen tour and the
+// Appetize preview. They talk to the STAGING project, never to production:
+// signing in there with a staging test login cannot touch a real member.
+//
+// Only the PUBLIC anon key belongs here (it ships inside every copy of the
+// app, so anyone can read it). Row Level Security on the server is what keeps
+// each member to their own record. Never put a service_role or sb_secret_ key
+// here: the app refuses to start with one.
+//
+// xcconfig reads "//" as the start of a comment, so the URL is written
+// without "https://" (the app adds it).
+
+SUPABASE_URL = prmqhjnjflqfixdtfdak.supabase.co
+SUPABASE_ANON_KEY = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBybXFoam5qZmxxZml4ZHRmZGFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYwNDEzMDIsImV4cCI6MjEwMTYxNzMwMn0.bfxotJl7t76Q9IhV77iciMcga-TmA4af4CLRZ1W0ISo
+AMCC_SERVER_NAME = Staging
+
+// The bundle id: a placeholder until the App Store Connect record exists.
+// Change it here (both files) once the owner picks it; the Appetize steps in
+// .github/workflows/ios.yml look the app up by it too.
+AMCC_BUNDLE_ID = org.amcc.member
+
+// Optional, gitignored: a Mac's own override of the values above
+// (see Config.example.xcconfig). CI writes it empty.
+#include? "Config.local.xcconfig"

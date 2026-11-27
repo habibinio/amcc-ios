@@ -4,13 +4,15 @@ import SwiftUI
 struct SessionRow: View {
     let session: Session
     var state: SessionState = .upcoming
+    /// The time column grows with the reader's text size.
+    @ScaledMetric(relativeTo: .caption) var timeWidth: CGFloat = 58
 
     var body: some View {
         HStack(alignment: .top, spacing: 13) {
             Text(session.time)
                 .font(.caption.weight(.bold).monospacedDigit())
                 .foregroundStyle(state == .on ? Theme.live : Theme.inkFaint)
-                .frame(width: 58, alignment: .leading)
+                .frame(width: timeWidth, alignment: .leading)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -91,6 +93,8 @@ struct BandHeader: View {
 
 /// The red "Now" rule across the day.
 struct NowLine: View {
+    @ScaledMetric(relativeTo: .caption) var timeWidth: CGFloat = 58
+
     var body: some View {
         HStack(spacing: 13) {
             Text("Now")
@@ -98,7 +102,7 @@ struct NowLine: View {
                 .tracking(1.1)
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.live)
-                .frame(width: 58, alignment: .leading)
+                .frame(width: timeWidth, alignment: .leading)
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(LinearGradient(colors: [Theme.live, Theme.live.opacity(0.18)],

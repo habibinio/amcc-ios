@@ -1,5 +1,8 @@
-// Copy this file to Config.local.xcconfig (same folder) and fill in both values.
-// Config.local.xcconfig is gitignored.
+// OPTIONAL. Copy this file to Config.local.xcconfig (same folder, gitignored)
+// only to point a build on your own Mac at a different Supabase project.
+// Without it, Debug builds talk to staging (Config/Debug.xcconfig) and
+// Release builds to production (Config/Release.xcconfig). CI always writes
+// it empty, so it can never change what CI builds.
 //
 // Only the PUBLIC anon key belongs here. The app ships to members' phones, so
 // anything in it can be read by anyone. Row Level Security on the server is
@@ -15,3 +18,4 @@
 
 SUPABASE_URL = https:/$()/your-project-ref.supabase.co
 SUPABASE_ANON_KEY = your-public-anon-key
+AMCC_SERVER_NAME = Local

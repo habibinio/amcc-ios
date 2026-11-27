@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 import UIKit
 
@@ -57,3 +58,4 @@ private struct SampleDataTag: View {
             .accessibilityIdentifier("sample-data-marker")
     }
 }
+#endif

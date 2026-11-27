@@ -15,7 +15,10 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-    MARKETING_VERSION: "0.1.0"
+    # The version members see in the App Store. Bump for each release.
+    MARKETING_VERSION: "1.0.0"
+    # The build number. TestFlight needs a new one for every upload: the
+    # TestFlight workflow sets it to its own run number, so this stays 1.
     CURRENT_PROJECT_VERSION: "1"
   configs:
     # Demo mode (Sources/Demo) is compiled in only where DEBUG is set.
@@ -32,19 +35,27 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
-    # Base settings plus the optional, gitignored Config/Config.local.xcconfig
-    # that holds the Supabase URL and the public anon key.
+    # Debug (simulator, tests, Appetize) talks to STAGING; Release (TestFlight,
+    # App Store) to PRODUCTION. Each file holds that project's URL and PUBLIC
+    # anon key, then includes the optional, gitignored Config.local.xcconfig.
     configFiles:
-      Debug: Config/App.xcconfig
-      Release: Config/App.xcconfig
+      Debug: Config/Debug.xcconfig
+      Release: Config/Release.xcconfig
     sources:
       - path: Sources
       - path: Resources
+        excludes:
+          - PrivacyInfo.xcprivacy
+      # The privacy manifest, copied into the app bundle (CI checks it is there).
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: AMCC
-        # Placeholder: the owner picks the real bundle id with the Apple account.
-        PRODUCT_BUNDLE_IDENTIFIER: org.amcc.member
+        # AMCC_BUNDLE_ID is set in Config/Debug.xcconfig and Release.xcconfig:
+        # a placeholder until the owner picks the real one with the Apple account.
+        # The TestFlight workflow can override it (repo variable IOS_BUNDLE_ID).
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AMCC_BUNDLE_ID)"
         INFOPLIST_FILE: Config/Info.plist
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

@@ -30,7 +30,7 @@ struct MainTabView: View {
                 NoticesView()
                     .tabItem { Label("Notices", systemImage: "bell") }
                     .tag(AppTab.notices)
-                    .badge(reads.unreadCount(today: CentreClock(date: AppClock.now()).today))
+                    .badge(reads.unreadCount(model.notices, today: CentreClock(date: AppClock.now()).today))
             }
             .tint(Theme.deep)
         }

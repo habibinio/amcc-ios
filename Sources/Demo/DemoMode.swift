@@ -10,16 +10,23 @@ import Foundation
 ///     -AMCCDemo YES -AMCCDemoScreen notLinked      signed in, not linked to a membership
 ///     -AMCCDemo YES -AMCCDemoScreen offline        no signal: the card saved on the phone
 ///     -AMCCDemo YES -AMCCDemoScreen noCard         a member with no card number yet
+///     -AMCCDemo YES -AMCCDemoScreen loadFailed     the membership did not load ("Try again" works)
+///
+/// Add `-AMCCDemoTag NO` to leave the red "Sample data" tag off (App Store
+/// screenshots only; the names still say "Sample").
 ///
 /// DemoService answers instead of Supabase: no network, no real account.
 /// It keeps its own saved card and notice state, so it never touches a real
-/// member's, and a red "Sample data" tag sits at the top right the whole time.
+/// member's. DemoService, the sample notices and the tag are compiled into
+/// Debug builds only; in a Release build `current` is always nil.
 struct DemoLaunch: Equatable {
     enum Screen: String, CaseIterable {
-        case home, signIn, notLinked, offline, noCard
+        case home, signIn, notLinked, offline, noCard, loadFailed
     }
 
     let screen: Screen
+    /// The red "Sample data" tag (on unless -AMCCDemoTag NO).
+    let showsTag: Bool
 
     /// The demo these process arguments ask for, or nil for a normal launch.
     /// Only `-AMCCDemo YES` (or 1 / true) turns it on.
@@ -28,6 +35,8 @@ struct DemoLaunch: Equatable {
               ["yes", "1", "true"].contains(flag.lowercased()) else { return nil }
         let wanted = (Self.value(after: "-AMCCDemoScreen", in: arguments) ?? "").lowercased()
         screen = Screen.allCases.first { $0.rawValue.lowercased() == wanted } ?? .home
+        let tag = (Self.value(after: "-AMCCDemoTag", in: arguments) ?? "yes").lowercased()
+        showsTag = !["no", "0", "false"].contains(tag)
     }
 
     /// This launch's demo, if any. Always nil in a Release build.
@@ -46,6 +55,8 @@ struct DemoLaunch: Equatable {
         let parts = DateComponents(year: 2026, month: 11, day: 24, hour: 17, minute: 30)
         return Centre.calendar.date(from: parts) ?? Date()
     }()
+
+    static var pinnedToday: CalendarDay { CentreClock(date: pinnedNow).today }
 
     /// Notice read state for the demo, in its own store and emptied at every
     /// demo launch so the unread dots always show.

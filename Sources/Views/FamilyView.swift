@@ -59,13 +59,15 @@ struct PersonRow: View {
     let detail: String
     let style: Style
     let trailingSymbol: String
+    /// The initial's circle grows with the reader's text size.
+    @ScaledMetric(relativeTo: .body) var avatarSize: CGFloat = 34
 
     var body: some View {
         HStack(spacing: 12) {
             Text(initial)
                 .font(style == .add ? Font.title3.weight(.semibold) : Fonts.serif(15, relativeTo: .body))
                 .foregroundStyle(avatarText)
-                .frame(width: 34, height: 34)
+                .frame(width: avatarSize, height: avatarSize)
                 .background(avatarFill, in: Circle())
                 .accessibilityHidden(true)
 
