@@ -64,14 +64,14 @@ struct ScheduleView: View {
         if model.calendar.isEmpty && model.calendarState == .loading {
             HStack {
                 ProgressView()
-                Text("Loading the schedule…").foregroundStyle(.secondary)
+                Text("Loading the schedule…").foregroundStyle(Theme.inkSoft)
             }
         } else if model.calendar.isEmpty && model.calendarState == .failed {
             VStack(alignment: .leading, spacing: 8) {
                 Text("The schedule could not be loaded.")
                     .font(.body.weight(.semibold))
                 Text("Check your connection, then try again.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
                 Button("Try again") { Task { await model.loadCentre() } }
                     .buttonStyle(.borderless)
             }

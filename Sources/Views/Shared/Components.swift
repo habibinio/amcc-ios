@@ -38,6 +38,25 @@ struct CardToolbarButton: View {
     }
 }
 
+// MARK: - Keyboards
+
+extension View {
+    /// A Done button above the keyboard: the number pads have no key that
+    /// closes them, and the keyboard would otherwise cover the form's buttons.
+    func keyboardDoneButton() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                    to: nil, from: nil, for: nil)
+                }
+                .font(.body.weight(.semibold))
+            }
+        }
+    }
+}
+
 // MARK: - Labels
 
 /// "Sisters only" / "Brothers only" / "Open to everyone", in words and colour.
@@ -113,7 +132,7 @@ struct NoteBanner: View {
     var body: some View {
         Label(text, systemImage: systemImage)
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.inkSoft)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -200,7 +219,7 @@ struct LinkRow: View {
                 if let detail {
                     Text(detail)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.inkSoft)
                         .multilineTextAlignment(.leading)
                 }
             }
@@ -239,9 +258,14 @@ struct HomeSection<Content: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if let action {
-                    Button(action.title, action: action.run)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.deep)
+                    Button(action: action.run) {
+                        Text(action.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.deep)
+                            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             content
@@ -269,19 +293,19 @@ struct CalendarItemRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(item.timeRangeText)
                         .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(state == .on ? Theme.live : .secondary)
+                        .foregroundStyle(state == .on ? Theme.live : Theme.inkSoft)
                     if state == .on {
                         StatusPill(text: "On now", tone: .live)
                     }
                 }
                 Text(item.title)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(state == .past ? .secondary : .primary)
+                    .foregroundStyle(state == .past ? Theme.inkFaint : Theme.ink)
                     .multilineTextAlignment(.leading)
                 if !item.detailLine.isEmpty {
                     Text(item.detailLine)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.inkSoft)
                 }
                 AudienceLabel(audience: item.audience)
             }

@@ -63,6 +63,7 @@ struct CreateLoginView: View {
                     }
                 }
             }
+            .keyboardDoneButton()
             .navigationTitle("Make your app login")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -135,6 +136,7 @@ struct LinkMembershipView: View {
                     .disabled(working)
                 }
             }
+            .keyboardDoneButton()
             .navigationTitle("Link my membership")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

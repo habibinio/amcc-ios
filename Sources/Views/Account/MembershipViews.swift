@@ -90,7 +90,7 @@ struct HouseholdView: View {
                     if let tag { StatusPill(text: tag, tone: .warning) }
                 }
                 if !detail.isEmpty {
-                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    Text(detail).font(.subheadline).foregroundStyle(Theme.inkSoft)
                 }
             }
         }
@@ -112,7 +112,7 @@ struct VisitsView: View {
             case .idle, .loading:
                 HStack {
                     ProgressView()
-                    Text("Loading your visits…").foregroundStyle(.secondary)
+                    Text("Loading your visits…").foregroundStyle(Theme.inkSoft)
                 }
             case .failed:
                 VStack(alignment: .leading, spacing: 8) {
@@ -125,7 +125,7 @@ struct VisitsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("No visits yet.").font(.body.weight(.semibold))
                         Text("Each time the front desk scans your card, the visit shows here.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.inkSoft)
                     }
                 } else {
                     Section {
@@ -137,11 +137,11 @@ struct VisitsView: View {
                                     Spacer()
                                     Text(visit.timeText)
                                         .font(.body.monospacedDigit())
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Theme.inkSoft)
                                 }
                                 Text(visit.methodText)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.inkSoft)
                             }
                             .accessibilityElement(children: .combine)
                         }

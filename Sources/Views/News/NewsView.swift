@@ -70,7 +70,7 @@ struct NewsView: View {
                     if !notice.body.isEmpty {
                         Text(notice.body)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.inkSoft)
                             .lineLimit(2)
                     }
                 }
@@ -87,14 +87,14 @@ struct NewsView: View {
         case .loading, .idle:
             HStack {
                 ProgressView()
-                Text("Loading the news…").foregroundStyle(.secondary)
+                Text("Loading the news…").foregroundStyle(Theme.inkSoft)
             }
         case .failed:
             VStack(alignment: .leading, spacing: 8) {
                 Text("The news could not be loaded.")
                     .font(.body.weight(.semibold))
                 Text("Check your connection, then try again.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
                 Button("Try again") { Task { await model.loadCentre() } }
                     .buttonStyle(.borderless)
             }
@@ -103,7 +103,7 @@ struct NewsView: View {
                 Text("No news right now.")
                     .font(.body.weight(.semibold))
                 Text("Announcements from the centre show here.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
             }
         }
     }
@@ -135,7 +135,7 @@ struct NoticeDetailView: View {
                 }
                 Text("From \(Centre.name)")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
                     .padding(.top, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

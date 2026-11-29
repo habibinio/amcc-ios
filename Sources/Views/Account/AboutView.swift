@@ -13,7 +13,7 @@ struct AboutView: View {
                     MarkTile(size: 52, corner: 13)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Centre.name).font(.headline)
-                        Text(Centre.place).font(.subheadline).foregroundStyle(.secondary)
+                        Text(Centre.place).font(.subheadline).foregroundStyle(Theme.inkSoft)
                     }
                 }
                 .padding(.vertical, 4)
@@ -45,7 +45,7 @@ struct AboutView: View {
                             HStack {
                                 Text(block.text).monospacedDigit()
                                 Spacer()
-                                Text(block.whoText).foregroundStyle(.secondary)
+                                Text(block.whoText).foregroundStyle(Theme.inkSoft)
                             }
                             .font(.subheadline)
                         }

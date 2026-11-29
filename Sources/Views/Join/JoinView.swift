@@ -124,6 +124,7 @@ struct JoinView: View {
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
         }
         .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
         .onChange(of: join.problem) { _, problem in
             if let problem { UIAccessibility.post(notification: .announcement, argument: problem) }
         }
@@ -138,7 +139,7 @@ struct StepHeader: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Step \(step.rawValue + 1) of \(JoinModel.Step.allCases.count)")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.inkSoft)
             Text(step.title)
                 .font(.title2.weight(.bold))
                 .foregroundStyle(Theme.ink)

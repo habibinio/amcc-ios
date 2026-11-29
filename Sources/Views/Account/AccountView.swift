@@ -97,7 +97,7 @@ struct AccountView: View {
                         .font(.headline)
                     Text(m.cardCode == nil ? "No card number yet" : "Member \(m.cardNumberText)")
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.inkSoft)
                     StatusPill(text: m.standing, tone: m.isPaidUp ? .good : .warning)
                 }
             }
@@ -142,7 +142,7 @@ struct AccountView: View {
                     .font(.headline)
                 Text("Sign in to see your card and membership, or join the centre.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
             }
             .padding(.vertical, 4)
             Button("Sign in") { signInOpen = true }

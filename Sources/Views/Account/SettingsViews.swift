@@ -18,7 +18,7 @@ struct ContactDetailsView: View {
             case .idle, .loading:
                 HStack {
                     ProgressView()
-                    Text("Loading your details…").foregroundStyle(.secondary)
+                    Text("Loading your details…").foregroundStyle(Theme.inkSoft)
                 }
             case .failed:
                 Section {
@@ -57,6 +57,7 @@ struct ContactDetailsView: View {
                 }
             }
         }
+        .keyboardDoneButton()
         .navigationTitle("Contact details")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -134,7 +135,7 @@ struct NotificationsView: View {
             case .idle, .loading:
                 HStack {
                     ProgressView()
-                    Text("Loading…").foregroundStyle(.secondary)
+                    Text("Loading…").foregroundStyle(Theme.inkSoft)
                 }
             case .failed:
                 Section {
@@ -166,7 +167,7 @@ struct NotificationsView: View {
                 if saving || message != nil {
                     Section {
                         if saving {
-                            HStack { ProgressView(); Text("Saving…").foregroundStyle(.secondary) }
+                            HStack { ProgressView(); Text("Saving…").foregroundStyle(Theme.inkSoft) }
                         } else if let message {
                             Text(message).foregroundStyle(message == Self.saved ? Theme.open : Theme.live)
                         }

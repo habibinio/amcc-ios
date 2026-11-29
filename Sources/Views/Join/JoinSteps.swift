@@ -20,7 +20,7 @@ struct DOBField: View {
             if let dob = person?.dob, let age = SignupRules.age(dob, today: join.today) {
                 Text("\(DateText.longDay(dob)) · \(age) years old")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
             } else if !typed.isEmpty {
                 Text("Type it as month/day/year, for example 3/14/1988.")
                     .font(.footnote)
@@ -94,7 +94,7 @@ struct JoinFamilyStep: View {
         if others.isEmpty {
             Section {
                 Text("Just you for now.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
             } footer: {
                 Text("Add your family on the same membership. Children and teens join only this way.")
             }
@@ -171,7 +171,7 @@ struct JoinPlanStep: View {
         Section {
             if choices.isEmpty {
                 Text("Our family plans cover up to 2 adults. Other adults sign up on their own form.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
             }
             ForEach(choices) { plan in
                 Button {
@@ -181,7 +181,7 @@ struct JoinPlanStep: View {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: join.form.planID == plan.id ? "checkmark.circle.fill" : "circle")
                             .font(.title3)
-                            .foregroundStyle(join.form.planID == plan.id ? Theme.deep : Color.secondary)
+                            .foregroundStyle(join.form.planID == plan.id ? Theme.deep : Theme.inkFaint)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(plan.name)
@@ -195,7 +195,7 @@ struct JoinPlanStep: View {
                             if !extra.isEmpty {
                                 Text(extra)
                                     .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Theme.inkSoft)
                             }
                         }
                     }
@@ -240,7 +240,7 @@ struct JoinFormsStep: View {
         Section {
             Text("These are the centre's own forms. Open each one to read it. The gym and pool waivers are needed; the media release is up to you.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.inkSoft)
         }
 
         let holder = join.holder
@@ -300,7 +300,7 @@ struct JoinFormsStep: View {
         } else {
             Section {
                 Text("Add \(name)'s date of birth in step 2 first.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
             }
         }
     }
@@ -384,7 +384,7 @@ struct JoinDoneView: View {
                 VStack(spacing: 6) {
                     Text("Your sign-up code")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.inkSoft)
                     Text(receipt.label)
                         .font(.system(.largeTitle, design: .monospaced).weight(.bold))
                         .foregroundStyle(Theme.deep)
@@ -393,7 +393,7 @@ struct JoinDoneView: View {
                     if let expires = CalendarDay(iso: receipt.expires) {
                         Text("Keep it until \(DateText.longDay(expires)).")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.inkSoft)
                     }
                 }
                 .padding(.vertical, 8)
@@ -411,7 +411,7 @@ struct JoinDoneView: View {
 
                 Text("\(Centre.street), \(Centre.cityLine) · \(Centre.phone)")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
                     .multilineTextAlignment(.center)
 
                 Button("Done", action: done)

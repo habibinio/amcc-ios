@@ -37,6 +37,8 @@ struct CardScreen: View {
                 }
             }
         }
+        // Light status-bar text on the navy card.
+        .preferredColorScheme(.dark)
         .onAppear(perform: brighten)
         .onDisappear(perform: restore)
     }

@@ -155,9 +155,10 @@ final class ScreenTour: XCTestCase {
         launch("home")
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
         tab("Account")
+        // The row is at the foot of a list: it exists only once scrolled to.
         let row = button("Delete my account")
-        XCTAssert(row.waitForExistence(timeout: 5), "the Delete my account row")
         scrollUntilHittable(row)
+        XCTAssert(row.waitForExistence(timeout: 5), "the Delete my account row")
         row.tap()
 
         XCTAssert(text(containing: "This asks the centre").waitForExistence(timeout: 5), "the explanation")
@@ -212,6 +213,7 @@ final class ScreenTour: XCTestCase {
         type("Joiner", into: app.textFields["Last name"])
         type("3/14/1988", into: app.textFields["Date of birth (MM/DD/YYYY)"])
         type("4195550100", into: app.textFields["Phone"])
+        shot("40b-join-you-filled")
         next()
         XCTAssert(text(containing: "Step 2 of 5").waitForExistence(timeout: 5), "step 2")
         shot("41-join-family")
@@ -235,10 +237,12 @@ final class ScreenTour: XCTestCase {
         let name = app.textFields["Type your full name to sign"]
         scrollUntilHittable(name)
         type("Sample Joiner", into: name)
+        shot("43b-join-forms-signed")
         next()
 
         XCTAssert(text(containing: "Step 5 of 5").waitForExistence(timeout: 5), "step 5")
         shot("44-join-review")
+        dismissKeyboard()
         let sendButton = button("Send my sign-up")
         scrollUntilHittable(sendButton)
         sendButton.tap()
@@ -388,9 +392,24 @@ final class ScreenTour: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
     }
 
+    /// Closes the keyboard with the Done button above it (the number pads
+    /// have no key of their own), so it cannot cover the buttons below.
+    @MainActor
+    private func dismissKeyboard() {
+        guard app.keyboards.count > 0 else { return }
+        let done = app.toolbars.buttons["Done"]
+        if done.exists {
+            done.tap()
+        } else {
+            app.swipeDown()
+        }
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
     /// "Next" at the foot of a join step.
     @MainActor
     private func next() {
+        dismissKeyboard()
         let nextButton = button("Next")
         scrollUntilHittable(nextButton)
         nextButton.tap()

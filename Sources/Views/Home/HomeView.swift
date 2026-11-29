@@ -37,6 +37,13 @@ struct HomeView: View {
                 }
                 .background(Color(.systemGroupedBackground))
                 .refreshable { await model.refresh() }
+                // No navigation bar on Home: keep scrolled content from running
+                // under the clock and battery.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    Color.clear
+                        .frame(height: 0)
+                        .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .top)
+                }
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Notice.self) { notice in
@@ -72,7 +79,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Centre.name)
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.inkSoft)
                     Text(model.isMember && firstName != nil ? "\(greeting), \(firstName!)" : greeting)
                         .font(.title2.weight(.bold))
                         .foregroundStyle(Theme.ink)
@@ -82,7 +89,7 @@ struct HomeView: View {
             HStack(spacing: 8) {
                 Text(DateText.longDate(now))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
                 StatusPill(text: status.text, tone: status.isOpen ? .good : .neutral)
             }
             if let who = status.who {
@@ -101,7 +108,7 @@ struct HomeView: View {
             if items.isEmpty {
                 Text(emptyTodayText(clock: clock))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 10) {
@@ -146,7 +153,7 @@ struct HomeView: View {
                         if !first.body.isEmpty {
                             Text(first.body)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.inkSoft)
                                 .lineLimit(3)
                                 .multilineTextAlignment(.leading)
                         }
@@ -169,7 +176,7 @@ struct HomeView: View {
                     if let renewal = m.renewalText(today: today) {
                         Text(renewal.prefix(1).uppercased() + renewal.dropFirst())
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.inkSoft)
                     }
                 }
                 Spacer(minLength: 8)
@@ -202,13 +209,13 @@ struct HomeView: View {
                     HStack {
                         Text(block.text).monospacedDigit()
                         Spacer()
-                        Text(block.whoText).foregroundStyle(.secondary)
+                        Text(block.whoText).foregroundStyle(Theme.inkSoft)
                     }
                     .font(.subheadline)
                 }
                 Text("Address, phone, all the hours and the centre's policies")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkSoft)
             }
             .padding(16)
             .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -245,9 +252,11 @@ struct CheckInPanel: View {
                           systemImage: membership.cardCode == nil ? "plus.circle" : "qrcode.viewfinder")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.deep)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(Theme.splashButton, in: Capsule())
+                        .background(Theme.splashButton, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .padding(.top, 4)
                 }
                 Spacer(minLength: 0)
