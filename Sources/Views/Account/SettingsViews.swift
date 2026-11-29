@@ -160,7 +160,7 @@ struct NotificationsView: View {
                         get: { prefs.marketingOK },
                         set: { value in Task { await update { $0.marketingOK = value } } }))
                 } header: {
-                    Text("Messages from the centre")
+                    Text("How the centre may contact you")
                 } footer: {
                     Text("Texts are about your membership and the centre (closures, reminders). Message and data rates may apply. You can turn them off here at any time. News and events are separate from messages about your membership.")
                 }

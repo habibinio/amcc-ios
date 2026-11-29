@@ -86,11 +86,22 @@ struct HomeView: View {
                         .accessibilityAddTraits(.isHeader)
                 }
             }
-            HStack(spacing: 8) {
-                Text(DateText.longDate(now))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.inkSoft)
-                StatusPill(text: status.text, tone: status.isOpen ? .good : .neutral)
+            // Side by side when they fit; the badge under the date at large text.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Text(DateText.longDate(now))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.inkSoft)
+                        .lineLimit(1)
+                    StatusPill(text: status.text, tone: status.isOpen ? .good : .neutral)
+                        .fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(DateText.longDate(now))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.inkSoft)
+                    StatusPill(text: status.text, tone: status.isOpen ? .good : .neutral)
+                }
             }
             if let who = status.who {
                 Text(who + " now")
@@ -232,6 +243,7 @@ struct CheckInPanel: View {
     let membership: MembershipSnapshot
     let saved: Bool
     let open: () -> Void
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
     var body: some View {
         Button(action: open) {
@@ -260,7 +272,9 @@ struct CheckInPanel: View {
                         .padding(.top, 4)
                 }
                 Spacer(minLength: 0)
-                if let code = membership.cardCode {
+                // The small QR leaves room for the words at the largest text
+                // sizes; the full card (one tap) always has it.
+                if let code = membership.cardCode, !dynamicTypeSize.isAccessibilitySize {
                     QRCodeView(text: code)
                         .frame(width: 84, height: 84)
                         .padding(6)
