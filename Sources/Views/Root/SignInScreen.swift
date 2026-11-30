@@ -81,11 +81,17 @@ struct SignInScreen: View {
                     .accessibilityLabel("AMCC, \(Centre.name)")
                 Spacer(minLength: 0)
                 if presentation == .sheet {
-                    Button("Cancel") { dismiss() }
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .disabled(model.isSigningIn)
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Cancel")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isSigningIn)
                 }
             }
             Text("Your community, all in one place.")
@@ -145,13 +151,17 @@ struct SignInScreen: View {
 
             HStack {
                 Spacer(minLength: 0)
-                Button("Forgot password?") {
+                Button {
                     focus = nil
                     forgotOpen = true
+                } label: {
+                    Text("Forgot password?")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Portal.navy)
+                        .padding(.leading, 16)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Portal.navy)
-                .frame(minHeight: 44)
                 .buttonStyle(.plain)
             }
             .padding(.top, 2)
@@ -254,12 +264,17 @@ struct SignInScreen: View {
         .padding(.horizontal, 22)
         .padding(.top, 26)
         .padding(.bottom, 10)
-        .background(Portal.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background {
+            // The shadow belongs to the card's shape only: on the whole card
+            // it would also smudge under every line of text.
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Portal.card)
+                .shadow(color: Portal.ink.opacity(0.10), radius: 24, x: 0, y: 12)
+        }
         .overlay {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(Portal.border)
         }
-        .shadow(color: Portal.ink.opacity(0.10), radius: 24, x: 0, y: 12)
         // The card is light whatever the navy screen around it asks for.
         .environment(\.colorScheme, .light)
     }
@@ -441,6 +456,15 @@ struct ForgotPasswordView: View {
 
 enum AuthFieldKind: Hashable {
     case email, password, resetEmail
+
+    /// For the screen tour; VoiceOver reads the field's label instead.
+    var identifier: String {
+        switch self {
+        case .email: return "signin-email"
+        case .password: return "signin-password"
+        case .resetEmail: return "reset-email"
+        }
+    }
 }
 
 /// A labelled field with an icon at the left, as on the portal: the border
@@ -460,6 +484,9 @@ struct AuthField: View {
     var onSubmit: () -> Void = {}
 
     @State var revealed = false
+    /// The icon's column and the eye button grow with the reader's text size.
+    @ScaledMetric(relativeTo: .body) var iconWidth: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) var eyeSize: CGFloat = 44
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -473,7 +500,7 @@ struct AuthField: View {
                 Image(systemName: systemImage)
                     .font(.body)
                     .foregroundStyle(focused ? Portal.navy : Portal.light)
-                    .frame(width: 22)
+                    .frame(width: iconWidth)
                     .accessibilityHidden(true)
                 input
                 if secure {
@@ -484,7 +511,7 @@ struct AuthField: View {
                         Image(systemName: revealed ? "eye.slash" : "eye")
                             .font(.body)
                             .foregroundStyle(Portal.light)
-                            .frame(width: 44, height: 44)
+                            .frame(width: max(44, eyeSize), height: max(44, eyeSize))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -524,6 +551,10 @@ struct AuthField: View {
         .submitLabel(submitLabel)
         .focused(focus, equals: kind)
         .onSubmit(onSubmit)
+        // With a prompt, the field's own title is not read out: say it here,
+        // or VoiceOver announces an unnamed text field.
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(kind.identifier)
         .frame(maxWidth: .infinity, minHeight: 44)
     }
 }

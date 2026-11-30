@@ -33,8 +33,9 @@ final class ScreenTour: XCTestCase {
     func test01Welcome() throws {
         try XCTSkipIf(isStoreTour, "not in the store set")
         launch("signIn")
-        let email = app.textFields["Email address"]
+        let email = app.textFields["signin-email"]
         XCTAssert(email.waitForExistence(timeout: 20), "the sign-in page")
+        XCTAssertEqual(email.label, "Email address", "VoiceOver names the field")
         shot("01-welcome")
         if isShortTour { return }
 
@@ -47,9 +48,11 @@ final class ScreenTour: XCTestCase {
 
         // Typed in, with the password shown.
         type("member@example.com", into: email)
-        type("sample-pass", into: app.secureTextFields["Password"])
+        let secret = app.secureTextFields["signin-password"]
+        type("sample-pass", into: secret)
+        XCTAssertEqual(secret.label, "Password", "VoiceOver names the field")
         button("Show password").tap()
-        XCTAssert(app.textFields["Password"].waitForExistence(timeout: 5), "the password, shown")
+        XCTAssert(app.textFields["signin-password"].waitForExistence(timeout: 5), "the password, shown")
         shot("02b-signin-filled")
 
         // Forgot password: the reset email, then "Reset link sent".
@@ -82,7 +85,7 @@ final class ScreenTour: XCTestCase {
 
         // Sign in from Account: the same sign-in page, as a sheet.
         button("Sign in").tap()
-        XCTAssert(app.textFields["Email address"].waitForExistence(timeout: 5), "the sign-in sheet")
+        XCTAssert(app.textFields["signin-email"].waitForExistence(timeout: 5), "the sign-in sheet")
         shot("07-guest-signin-sheet")
         button("Cancel").tap()
         XCTAssert(text(containing: "looking around as a guest").waitForExistence(timeout: 5), "back on Account")
@@ -275,7 +278,9 @@ final class ScreenTour: XCTestCase {
         let sendButton = button("Send my sign-up")
         scrollUntilHittable(sendButton)
         sendButton.tap()
-        XCTAssert(text(containing: "AMCC-DEMO00").waitForExistence(timeout: 10), "the code")
+        // The code is read out letter by letter ("A M C C - D E M O 0 0").
+        XCTAssert(text(containing: "Sent. Thank you").waitForExistence(timeout: 10), "sent")
+        XCTAssert(text(containing: "D E M O 0 0").exists, "the code")
         shot("45-join-sent")
     }
 
