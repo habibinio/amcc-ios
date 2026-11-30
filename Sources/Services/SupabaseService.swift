@@ -23,6 +23,8 @@ protocol MemberService: AnyObject {
     func signIn(email: String, password: String) async throws
     func signOut() async
     func changePassword(_ newPassword: String) async throws
+    /// "Forgot password?": the server emails a reset link (see PasswordReset).
+    func sendPasswordReset(email: String) async throws
     /// A new app login. True when it is signed in straight away; false when
     /// the email has to be confirmed first.
     func createLogin(email: String, password: String) async throws -> Bool
@@ -53,8 +55,10 @@ protocol MemberService: AnyObject {
 /// anyone else's record.
 final class SupabaseService: MemberService {
     private let client: SupabaseClient
+    private let config: AppConfig
 
     init(config: AppConfig) {
+        self.config = config
         client = SupabaseClient(supabaseURL: config.supabaseURL, supabaseKey: config.anonKey)
     }
 
@@ -83,6 +87,16 @@ final class SupabaseService: MemberService {
 
     func changePassword(_ newPassword: String) async throws {
         _ = try await client.auth.update(user: UserAttributes(password: newPassword))
+    }
+
+    /// Straight to the auth server rather than through supabase-swift, whose
+    /// reset uses PKCE: that link would only work back inside this app, and
+    /// the reset happens on the portal.
+    func sendPasswordReset(email: String) async throws {
+        let request = try PasswordReset.request(server: config.supabaseURL,
+                                                anonKey: config.anonKey, email: email)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try PasswordReset.check(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: data)
     }
 
     func createLogin(email: String, password: String) async throws -> Bool {

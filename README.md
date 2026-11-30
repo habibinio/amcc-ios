@@ -31,8 +31,9 @@ for the listing draft.
 
 | Screen | What it does |
 |---|---|
-| Welcome | First screen when signed out: Sign in, **Become a member**, Look around first; Help, Privacy and Terms underneath. "Make your app login" shows only when the centre has switched it on (`app_features()`). |
-| Sign in | Email + password (Supabase Auth), as a sheet. "Signed in but not linked" has its own screen (with "Delete this login"). |
+| Sign in (first screen) | The staff portal's and the desk assistant's sign-in, for the phone (`SignInScreen.swift`, their colours in `Portal`): the logo navy panel, then one card with email and password (Show password), **Forgot password?**, Sign in, **Become a member**, Look around first and the centre's phone; Terms, Privacy, Help, Contact and the version underneath. "Make your app login" shows only when the centre has switched it on (`app_features()`). |
+| Forgot password | The portal's own reset email (`PasswordReset.swift`: `/auth/v1/recover` without PKCE, so the link works in any browser). The link opens the portal, where the new password is chosen; the member then signs in here. |
+| Sign in (sheet) | The same page as a sheet from a guest's Home or Account, with Cancel. "Signed in but not linked" has its own screen (with "Delete this login"). |
 | Could not load | Signed in, but the membership did not load and no card is saved: "Try again" or "Sign out". |
 | Home | Greeting and date, open or closed now and who for, the card panel ("Show it at the desk"), On now and next, the latest news, today's hours. A guest sees "Not a member yet?" instead of the card. |
 | Card | Full screen, brightness up, screen kept awake: name, plan, QR code and Code 128 of `members.fob_id`, standing. Works with no signal from the copy saved on the phone. "Get my card number" when there is none. Opened from Home and the card button on every other tab. |
@@ -115,8 +116,9 @@ uploads them as the **screenshots** artifact (with
 publishes the build to Appetize. Download the pictures from the run's page,
 or `gh run download <run-id> -n screenshots`.
 
-The tour's pictures: welcome and sign-in (`01`-`03`), the guest
-(`04`-`06`), the member tour (`10`-`18`), the card with no signal and with
+The tour's pictures: the sign-in page, its error message, the typed form
+and "Forgot password?" (`01`-`03b`), the guest and the guest's sign-in
+sheet (`04`-`07`), the member tour (`10`-`18`), the card with no signal and with
 no number (`26`, `27`), the delete-account flow (`28`, `29`), could not
 load (`30`), not linked (`31`), the whole join form (`40`-`45`) and the
 main screens at the largest accessibility text size (`50`-`54`).

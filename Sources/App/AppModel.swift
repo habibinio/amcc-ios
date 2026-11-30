@@ -369,6 +369,13 @@ final class AppModel {
         try await service.changePassword(newPassword)
     }
 
+    /// "Forgot password?" on the sign-in screen: the server emails a link to
+    /// the portal, where the new password is chosen.
+    func sendPasswordReset(email: String) async throws {
+        guard let service else { throw URLError(.cancelled) }
+        try await service.sendPasswordReset(email: email.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     // MARK: - Joining, and members' own logins
 
     func joinOptions() async throws -> JoinOptions {

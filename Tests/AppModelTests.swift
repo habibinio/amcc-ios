@@ -42,6 +42,8 @@ private final class FakeService: MemberService {
 
     func loadFeatures() async -> AppFeatures { features }
     func changePassword(_ newPassword: String) async throws {}
+    var resetEmails: [String] = []
+    func sendPasswordReset(email: String) async throws { resetEmails.append(email) }
     func createLogin(email: String, password: String) async throws -> Bool { false }
     func loadVisits() async throws -> [CheckinRow] { [] }
     func loadProfile() async throws -> ProfileRow { ProfileRow() }
@@ -108,6 +110,17 @@ final class AppModelTests: XCTestCase {
         let m = model(service)
         await m.start()
         XCTAssertEqual(m.phase, .welcome)
+    }
+
+    @MainActor
+    func testForgotPasswordSendsTheTrimmedEmailAndStaysSignedOut() async throws {
+        let service = FakeService()
+        service.session = .success(false)
+        let m = model(service)
+        await m.start()
+        try await m.sendPasswordReset(email: "  member@example.com \n")
+        XCTAssertEqual(service.resetEmails, ["member@example.com"])
+        XCTAssertEqual(m.phase, .welcome, "asking for a reset email signs nobody in")
     }
 
     @MainActor

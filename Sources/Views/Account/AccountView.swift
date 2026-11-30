@@ -39,7 +39,7 @@ struct AccountView: View {
                 }
                 Section {
                 } footer: {
-                    Text(Self.versionLine)
+                    Text(AppVersion.line)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -173,18 +173,6 @@ struct AccountView: View {
                 .accessibilityHint("Opens the page on the centre's website")
             }
         }
-    }
-
-    /// "Version 1.0.0 (12)", plus the server on any build that is not the live one.
-    private static var versionLine: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info?["CFBundleVersion"] as? String ?? "?"
-        var line = "AMCC \(short) (\(build))"
-        if let server = AppConfig.serverName(), server.lowercased() != "production" {
-            line += " · \(server) server"
-        }
-        return line
     }
 }
 

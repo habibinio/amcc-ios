@@ -70,6 +70,11 @@ final class DemoService: MemberService {
         try await Task.sleep(nanoseconds: 400_000_000)
     }
 
+    /// No email is sent: the demo talks to no server.
+    func sendPasswordReset(email: String) async throws {
+        try await Task.sleep(nanoseconds: 400_000_000)
+    }
+
     /// Members' own logins are off in the demo, as on the server today.
     func createLogin(email: String, password: String) async throws -> Bool {
         throw ServiceError.notOnServer

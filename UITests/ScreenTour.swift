@@ -33,24 +33,44 @@ final class ScreenTour: XCTestCase {
     func test01Welcome() throws {
         try XCTSkipIf(isStoreTour, "not in the store set")
         launch("signIn")
-        XCTAssert(button("Sign in").waitForExistence(timeout: 20), "the welcome screen")
+        let email = app.textFields["Email address"]
+        XCTAssert(email.waitForExistence(timeout: 20), "the sign-in page")
         shot("01-welcome")
         if isShortTour { return }
 
-        button("Sign in").tap()
-        XCTAssert(app.textFields["Email"].waitForExistence(timeout: 5), "the sign-in sheet")
-        shot("02-signin")
-        app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Sign in")).allElementsBoundByIndex.last?.tap()
+        // An empty form: the red message above the fields.
+        let signIn = button("Sign in")
+        scrollUntilHittable(signIn)
+        signIn.tap()
         XCTAssert(text(containing: "Enter your email").waitForExistence(timeout: 5), "the empty-form error")
-        shot("03-signin-error")
+        shot("02-signin-error")
+
+        // Typed in, with the password shown.
+        type("member@example.com", into: email)
+        type("sample-pass", into: app.secureTextFields["Password"])
+        button("Show password").tap()
+        XCTAssert(app.textFields["Password"].waitForExistence(timeout: 5), "the password, shown")
+        shot("02b-signin-filled")
+
+        // Forgot password: the reset email, then "Reset link sent".
+        let forgot = button("Forgot password?")
+        scrollUntilHittable(forgot)
+        forgot.tap()
+        XCTAssert(text(containing: "Reset your password").waitForExistence(timeout: 5), "the reset sheet")
+        shot("03-forgot-password")
+        button("Send reset link").tap()
+        XCTAssert(text(containing: "Reset link sent").waitForExistence(timeout: 5), "the link-sent message")
+        shot("03b-reset-sent")
     }
 
     @MainActor
     func test02Guest() throws {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         launch("signIn")
-        XCTAssert(button("Look around first").waitForExistence(timeout: 20), "the welcome screen")
-        button("Look around first").tap()
+        let lookAround = button("Look around first")
+        XCTAssert(lookAround.waitForExistence(timeout: 20), "the welcome screen")
+        scrollUntilHittable(lookAround)
+        lookAround.tap()
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 10), "the tabs")
         XCTAssert(text(containing: "Not a member yet").waitForExistence(timeout: 5), "the guest's Home")
         shot("04-guest-home")
@@ -59,6 +79,13 @@ final class ScreenTour: XCTestCase {
         tab("Account")
         XCTAssert(text(containing: "looking around as a guest").waitForExistence(timeout: 5), "the guest's Account")
         shot("06-guest-account")
+
+        // Sign in from Account: the same sign-in page, as a sheet.
+        button("Sign in").tap()
+        XCTAssert(app.textFields["Email address"].waitForExistence(timeout: 5), "the sign-in sheet")
+        shot("07-guest-signin-sheet")
+        button("Cancel").tap()
+        XCTAssert(text(containing: "looking around as a guest").waitForExistence(timeout: 5), "back on Account")
     }
 
     // MARK: - A member
@@ -204,8 +231,10 @@ final class ScreenTour: XCTestCase {
     func test09Join() throws {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         launch("signIn")
-        XCTAssert(button("Become a member").waitForExistence(timeout: 20), "the welcome screen")
-        button("Become a member").tap()
+        let become = button("Become a member")
+        XCTAssert(become.waitForExistence(timeout: 20), "the welcome screen")
+        scrollUntilHittable(become)
+        become.tap()
         XCTAssert(text(containing: "Step 1 of 5").waitForExistence(timeout: 10), "step 1")
         shot("40-join-you")
 
