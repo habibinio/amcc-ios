@@ -5,15 +5,23 @@
 
   No tracking, no tracking domains, no analytics or advertising SDKs.
 
-  Data the app sends off the phone: the email address typed to sign in, and
-  the login's user ID with every request. Both go only to the centre's own
-  Supabase project, are linked to the member, and are used only to run the
-  app. Everything else the app shows (name, card number, household, plan)
-  is read from the centre's records, not collected by the app.
+  Data the app sends off the phone, all only to the centre's own Supabase
+  project, linked to the person, used only to run the app:
+  - email address (sign in; the join form; contact details)
+  - the login's user ID (with every request)
+  - name (the join form: each person, the emergency contact, the typed
+    signatures on the forms)
+  - phone number (the join form; contact details; emergency contact)
+  - physical address (the join form; contact details)
+  - other data: date of birth and gender (the join form; the centre's
+    sessions are for sisters or brothers, and plans and forms depend on
+    age), and how the centre may contact the member (message settings)
+  Everything else the app shows (card number, household, plan, visits) is
+  read from the centre's records, not collected by the app.
 
   Required-reason APIs the app's own code calls: UserDefaults, to remember
-  which notices this phone has opened (CA92.1: read and written by the app
-  itself only). The .github/workflows/testflight.yml check lists the symbols
+  which notices this phone has opened and that the person chose to look
+  around as a guest (CA92.1: read and written by the app itself only). The .github/workflows/testflight.yml check lists the symbols
   in the built binary so a new one is noticed before upload.
 
   Keep this in step with AppStore/listing.md ("App Privacy").
@@ -41,6 +49,54 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeUserID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeName</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhoneNumber</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhysicalAddress</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

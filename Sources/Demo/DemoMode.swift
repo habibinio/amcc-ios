@@ -6,11 +6,14 @@ import Foundation
 /// an installed app:
 ///
 ///     -AMCCDemo YES                                signed in, on Home
-///     -AMCCDemo YES -AMCCDemoScreen signIn         the sign-in form (any email signs in)
+///     -AMCCDemo YES -AMCCDemoScreen signIn         signed out: the Welcome screen (any email signs in)
+///     -AMCCDemo YES -AMCCDemoScreen guest          browsing as a guest
 ///     -AMCCDemo YES -AMCCDemoScreen notLinked      signed in, not linked to a membership
 ///     -AMCCDemo YES -AMCCDemoScreen offline        no signal: the card saved on the phone
 ///     -AMCCDemo YES -AMCCDemoScreen noCard         a member with no card number yet
 ///     -AMCCDemo YES -AMCCDemoScreen loadFailed     the membership did not load ("Try again" works)
+///
+/// The join form in demo mode sends nothing: it answers with code DEMO00.
 ///
 /// Add `-AMCCDemoTag NO` to leave the red "Sample data" tag off (App Store
 /// screenshots only; the names still say "Sample").
@@ -21,7 +24,7 @@ import Foundation
 /// Debug builds only; in a Release build `current` is always nil.
 struct DemoLaunch: Equatable {
     enum Screen: String, CaseIterable {
-        case home, signIn, notLinked, offline, noCard, loadFailed
+        case home, signIn, guest, notLinked, offline, noCard, loadFailed
     }
 
     let screen: Screen

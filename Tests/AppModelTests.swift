@@ -29,6 +29,32 @@ private final class FakeService: MemberService {
         deletionCalls += 1
         return try deletion.get()
     }
+
+    var calendar: Result<CalendarData, Error> = .success(CalendarData())
+    private(set) var calendarSignedIn: [Bool] = []
+    var features = AppFeatures()
+    var claimResult: Result<Void, Error> = .success(())
+
+    func loadCalendar(from: CalendarDay, to: CalendarDay, signedIn: Bool) async throws -> CalendarData {
+        calendarSignedIn.append(signedIn)
+        return try calendar.get()
+    }
+
+    func loadFeatures() async -> AppFeatures { features }
+    func changePassword(_ newPassword: String) async throws {}
+    var resetEmails: [String] = []
+    func sendPasswordReset(email: String) async throws { resetEmails.append(email) }
+    func createLogin(email: String, password: String) async throws -> Bool { false }
+    func loadVisits() async throws -> [CheckinRow] { [] }
+    func loadProfile() async throws -> ProfileRow { ProfileRow() }
+    func saveProfile(_ profile: ProfileRow, memberID: String) async throws {}
+    func loadContactPrefs(memberID: String) async throws -> ContactPrefs? { nil }
+    func saveContactPrefs(_ prefs: ContactPrefs, memberID: String) async throws {}
+    func claimMembership(cardNumber: String, dob: CalendarDay) async throws { try claimResult.get() }
+    func loadJoinOptions() async throws -> JoinOptions { DemoService.sampleJoinOptions() }
+    func submitSignup(_ payload: SignupPayload) async throws -> SignupReceipt {
+        SignupReceipt(code: "TEST00", expires: nil)
+    }
 }
 
 final class AppModelTests: XCTestCase {
@@ -42,6 +68,8 @@ final class AppModelTests: XCTestCase {
     override func tearDown() {
         CardCache(fileName: "\(tag)-card.json").clear()
         NoticeCache(fileName: "\(tag)-notices.json").clear()
+        CalendarCache(fileName: "\(tag)-calendar.json").clear()
+        UserDefaults().removePersistentDomain(forName: "amcc-\(tag)")
         super.tearDown()
     }
 
@@ -72,16 +100,27 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(m.phase, .ready)
         XCTAssertEqual(m.membership?.name, "Sample Member")
         XCTAssertEqual(m.notices.map(\.id), ["a"], "staff-only filtered out")
-        XCTAssertFalse(m.noticesFailed)
+        XCTAssertEqual(m.noticesState, .loaded)
     }
 
     @MainActor
-    func testNoSessionShowsTheSignInForm() async {
+    func testNoSessionShowsWelcome() async {
         let service = FakeService()
         service.session = .success(false)
         let m = model(service)
         await m.start()
-        XCTAssertEqual(m.phase, .signedOut)
+        XCTAssertEqual(m.phase, .welcome)
+    }
+
+    @MainActor
+    func testForgotPasswordSendsTheTrimmedEmailAndStaysSignedOut() async throws {
+        let service = FakeService()
+        service.session = .success(false)
+        let m = model(service)
+        await m.start()
+        try await m.sendPasswordReset(email: "  member@example.com \n")
+        XCTAssertEqual(service.resetEmails, ["member@example.com"])
+        XCTAssertEqual(m.phase, .welcome, "asking for a reset email signs nobody in")
     }
 
     @MainActor
@@ -142,7 +181,7 @@ final class AppModelTests: XCTestCase {
         await m.start()
         XCTAssertEqual(m.phase, .ready)
         XCTAssertTrue(m.notices.isEmpty)
-        XCTAssertTrue(m.noticesFailed)
+        XCTAssertEqual(m.noticesState, .failed)
     }
 
     @MainActor
@@ -178,7 +217,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertNotNil(CardCache(fileName: "\(tag)-card.json").load())
 
         await m.finishDeletion()
-        XCTAssertEqual(m.phase, .signedOut)
+        XCTAssertEqual(m.phase, .welcome)
         XCTAssertTrue(service.signedOut)
         XCTAssertNil(m.membership)
         XCTAssertEqual(m.deletion, .idle)
@@ -235,5 +274,103 @@ final class AppModelTests: XCTestCase {
         await m.requestAccountDeletion()
         XCTAssertEqual(service.deletionCalls, 1)
         if case .sent = m.deletion {} else { XCTFail("sent") }
+    }
+
+    // MARK: - Guests and the calendar
+
+    @MainActor
+    func testAGuestSeesTheCalendarAndOnlyNewsForEveryone() async throws {
+        let service = FakeService()
+        service.session = .success(false)
+        service.calendar = .success(DemoService.sampleCalendar(today: today))
+        service.announcements = .success([announcement("all"), announcement("members", audience: "active"),
+                                          announcement("staff", audience: "staff")])
+        let m = model(service)
+        await m.start()
+        XCTAssertEqual(m.phase, .welcome)
+        await m.browseAsGuest()
+        XCTAssertEqual(m.phase, .guest)
+        XCTAssertFalse(m.isMember)
+        XCTAssertNil(m.membership)
+        XCTAssertEqual(m.calendarState, .loaded)
+        XCTAssertFalse(m.calendar.isEmpty)
+        XCTAssertEqual(service.calendarSignedIn, [false], "a guest asks for the public columns only")
+        XCTAssertEqual(m.notices.map(\.id), ["all"])
+    }
+
+    @MainActor
+    func testTheGuestChoiceIsRememberedAndSigningOutForgetsIt() async throws {
+        let service = FakeService()
+        service.session = .success(false)
+        let first = model(service)
+        await first.start()
+        await first.browseAsGuest()
+
+        let again = model(service)
+        await again.start()
+        XCTAssertEqual(again.phase, .guest, "a guest goes straight back to looking around")
+
+        again.showWelcome()
+        let third = model(service)
+        await third.start()
+        XCTAssertEqual(third.phase, .welcome)
+    }
+
+    @MainActor
+    func testAMemberAsksForSessionNotesAndEventDetails() async throws {
+        let service = FakeService()
+        service.membership = [.success(try linked())]
+        let m = model(service)
+        await m.start()
+        XCTAssertEqual(service.calendarSignedIn, [true])
+    }
+
+    @MainActor
+    func testACalendarThatFailsFallsBackToTheSavedCopy() async throws {
+        let saved = DemoService.sampleCalendar(today: today)
+        CalendarCache(fileName: "\(tag)-calendar.json").save(saved)
+        let service = FakeService()
+        service.membership = [.success(try linked())]
+        service.calendar = .failure(URLError(.notConnectedToInternet))
+        let m = model(service)
+        await m.start()
+        XCTAssertEqual(m.phase, .ready, "the card still shows")
+        XCTAssertEqual(m.calendarState, .failed)
+        XCTAssertEqual(m.calendar.sessions.count, saved.sessions.count, "the saved schedule is shown")
+    }
+
+    @MainActor
+    func testSignOutGoesToWelcome() async throws {
+        let service = FakeService()
+        service.membership = [.success(try linked())]
+        let m = model(service)
+        await m.start()
+        await m.signOut()
+        XCTAssertEqual(m.phase, .welcome)
+        XCTAssertNil(m.membership)
+        XCTAssertTrue(m.notices.isEmpty)
+    }
+
+    @MainActor
+    func testOwnLoginsAreOffUnlessTheServerSaysSo() async throws {
+        let service = FakeService()
+        service.membership = [.success(.notLinked)]
+        let m = model(service)
+        await m.start()
+        XCTAssertFalse(m.features.selfLogin)
+        do {
+            try await m.claimMembership(cardNumber: "30000003", dob: CalendarDay(year: 1990, month: 1, day: 1))
+            XCTFail("refused while off")
+        } catch {
+            XCTAssertEqual(error as? ServiceError, .notOnServer)
+        }
+
+        let on = FakeService()
+        on.features = AppFeatures(selfLogin: true)
+        on.membership = [.success(.notLinked), .success(try linked())]
+        let m2 = model(on)
+        await m2.start()
+        try await m2.claimMembership(cardNumber: "30000003", dob: CalendarDay(year: 1990, month: 1, day: 1))
+        XCTAssertEqual(m2.phase, .ready, "linked: the card loads")
     }
 }

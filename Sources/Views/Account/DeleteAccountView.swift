@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// "Delete my account" (App Store guideline 5.1.1(v)): says plainly what
 /// happens, then files the request with the centre through
@@ -47,7 +48,7 @@ struct DeleteAccountView: View {
                 }
             }
         }
-        .tint(Theme.deep)
+        .tint(Theme.action)
         .interactiveDismissDisabled(isSent || model.deletion == .working)
         .confirmationDialog("Delete your AMCC account?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Delete my account", role: .destructive) {
@@ -89,7 +90,7 @@ struct DeleteAccountView: View {
             Text("Read the Privacy Policy")
                 .font(.subheadline.weight(.semibold))
                 .underline()
-                .foregroundStyle(Theme.deep)
+                .foregroundStyle(Theme.action)
                 .frame(minHeight: 44)
         }
         .buttonStyle(.plain)
@@ -130,15 +131,20 @@ struct DeleteAccountView: View {
                                                        cardNumber: CardNumber.display(membership?.cardCode)) {
                     Link(destination: mail) {
                         LinkRow(title: "Email the centre", detail: Centre.email, systemImage: "envelope")
+                            .padding(14)
+                            .background(Color(.secondarySystemBackground),
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
                 Link(destination: Centre.phoneURL) {
                     LinkRow(title: "Call the centre", detail: Centre.phone, systemImage: "phone")
+                        .padding(14)
+                        .background(Color(.secondarySystemBackground),
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, -8)
             .padding(.top, 10)
         default:
             EmptyView()

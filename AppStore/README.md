@@ -47,21 +47,29 @@
   centre" instead. Apple accepts that, but the in-app request is better.
   Applying it to production is a normal migration for the AMCC platform
   (it belongs in `Downloads\amcc\supabase\migrations` with the next number).
-- Real members' app logins wait for the centre's email domain (unchanged).
+- **Production database: members making their own login.** The switch and
+  the "link my membership" function are in `server/app_self_login.sql`,
+  applied and tested on staging only. The switch starts **off**: the app
+  then hides "Make your app login", and members get their login at the
+  front desk as today. Turn it on (`settings.app_self_login_open`) only
+  once the centre's email can send the confirmation emails.
+- The join form ("Become a member") needs nothing new on the server: it
+  uses the portal's own sign-up request, which already accepts `ios` as
+  the source.
 
 ## What is already done (no Apple account needed)
 
 | App Store requirement | Where |
 |---|---|
-| Privacy manifest (no tracking; email + user ID for app functionality; UserDefaults reason CA92.1) | `Resources/PrivacyInfo.xcprivacy` |
+| Privacy manifest (no tracking; name, email, phone, address, user ID and other data (date of birth, gender) for app functionality only; UserDefaults reason CA92.1) | `Resources/PrivacyInfo.xcprivacy` |
 | Info.plist: version, build, `ITSAppUsesNonExemptEncryption = NO`, launch screen, portrait, light. No camera/photo strings, because the app uses neither. | `Config/Info.plist`, `project.yml` |
 | Version 1.0.0; build number set per TestFlight upload | `project.yml`, `testflight.yml` |
 | App icon in every iPhone size (no transparency) plus the 1024 App Store icon | `Resources/Assets.xcassets/AppIcon.appiconset` |
 | Launch screen (the navy of the sign-in screen) | `UILaunchScreen` in Info.plist |
-| Policy links in the app: Privacy, Terms, Help (sign-in screen, not-linked screen, About), Contact and privacy choices (About) | `Sources/Core/Links.swift`, `AboutView`, `SafariView.swift` |
-| Account deletion, guideline 5.1.1(v): Card → Delete my account (and "Delete this login" on the not-linked screen) | `DeleteAccountView.swift`, `server/account_deletion_requests.sql` |
+| Policy links in the app: Privacy, Terms, Help (first screen), and all five (Help, Contact, Privacy Policy, Terms, privacy choices) on Account and About | `Sources/Core/Links.swift`, `AccountView`, `AboutView`, `SafariView.swift` |
+| Account deletion, guideline 5.1.1(v): Account → Delete my account (and "Delete this login" on the not-linked screen) | `DeleteAccountView.swift`, `server/account_deletion_requests.sql` |
 | Dynamic Type and VoiceOver labels; screenshots at the largest text size; Xcode's accessibility audit in every photo run | `UITests/ScreenTour.swift` |
-| Offline and error screens: saved card with no signal, "Could not load — Try again", notices that fail to load | `AppModel.swift`, `LoadFailedView` |
+| Offline and error screens: saved card with no signal, "Could not load — Try again", calendar and news saved for no signal | `AppModel.swift`, `LoadFailedView`, `CardCache.swift` |
 | No demo data outside demo mode: demo code and sample data are compiled into Debug builds only; the release check fails if any sample text is in the binary | `Sources/Demo`, `.github/check-bundle.sh` |
 | Real flows checked against staging | see "Checked against staging" in the repo README |
 | TestFlight lane, ready to switch on | `.github/workflows/testflight.yml` |

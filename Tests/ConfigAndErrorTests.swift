@@ -80,3 +80,45 @@ final class ErrorTextTests: XCTestCase {
         XCTAssertEqual(ErrorText.signIn(Opaque()), "Sign-in failed.")
     }
 }
+
+final class PasswordResetTests: XCTestCase {
+    private let production = URL(string: "https://mnfphphvplzlhgcoincb.supabase.co")!
+    private let staging = URL(string: "https://prmqhjnjflqfixdtfdak.supabase.co")!
+
+    func testProductionLinkLandsOnThePortal() {
+        XCTAssertEqual(PasswordReset.redirect(for: production), "https://amcc-portal.netlify.app/")
+        XCTAssertNil(PasswordReset.redirect(for: staging), "staging uses its own Site URL")
+    }
+
+    func testRequestIsTheServersRecoverCallWithoutPKCE() throws {
+        let request = try PasswordReset.request(server: production, anonKey: "eyJ.test.key", email: "a@b.co")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.absoluteString,
+                       "https://mnfphphvplzlhgcoincb.supabase.co/auth/v1/recover?redirect_to=https://amcc-portal.netlify.app/")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "apikey"), "eyJ.test.key")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer eyJ.test.key")
+        let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
+        XCTAssertEqual(body?["email"] as? String, "a@b.co")
+        XCTAssertNil(body?["code_challenge"], "no PKCE: the link must work in any browser")
+
+        let stagingRequest = try PasswordReset.request(server: staging, anonKey: "sb_publishable_x", email: "a@b.co")
+        XCTAssertEqual(stagingRequest.url?.absoluteString, "https://prmqhjnjflqfixdtfdak.supabase.co/auth/v1/recover")
+        XCTAssertNil(stagingRequest.value(forHTTPHeaderField: "Authorization"), "a publishable key is not a JWT")
+    }
+
+    func testServerAnswers() {
+        XCTAssertNoThrow(try PasswordReset.check(status: 200, body: Data("{}".utf8)))
+        XCTAssertThrowsError(try PasswordReset.check(status: 429, body: Data())) { error in
+            XCTAssertEqual(error as? PasswordReset.Failure, .rateLimited)
+            XCTAssertEqual(ErrorText.passwordReset(error), ErrorText.resetLimited)
+        }
+        XCTAssertThrowsError(try PasswordReset.check(status: 400, body: Data(#"{"msg":"Unable to validate email address: invalid format"}"#.utf8))) { error in
+            XCTAssertEqual(ErrorText.passwordReset(error), "Unable to validate email address: invalid format")
+        }
+        XCTAssertThrowsError(try PasswordReset.check(status: 500, body: Data("oops".utf8))) { error in
+            XCTAssertEqual(error as? PasswordReset.Failure, .refused(nil))
+            XCTAssertEqual(ErrorText.passwordReset(error), ErrorText.resetFailed)
+        }
+        XCTAssertEqual(ErrorText.passwordReset(URLError(.notConnectedToInternet)), ErrorText.offline)
+    }
+}

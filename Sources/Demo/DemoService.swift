@@ -15,7 +15,7 @@ final class DemoService: MemberService {
     /// other screen starts with none.
     init(_ demo: DemoLaunch, savedCard: CardCache) {
         screen = demo.screen
-        signedIn = demo.screen != .signIn
+        signedIn = demo.screen != .signIn && demo.screen != .guest
         cardIssued = demo.screen != .noCard
         // The could-not-load screen: the first load fails, "Try again" works.
         failuresLeft = demo.screen == .loadFailed ? 1 : 0
@@ -64,6 +64,149 @@ final class DemoService: MemberService {
     func requestAccountDeletion() async throws -> DeletionReceipt {
         try await Task.sleep(nanoseconds: 600_000_000)
         return DeletionReceipt(id: "dr_demo", requestedOn: DemoLaunch.pinnedToday.iso, already: false)
+    }
+
+    func changePassword(_ newPassword: String) async throws {
+        try await Task.sleep(nanoseconds: 400_000_000)
+    }
+
+    /// No email is sent: the demo talks to no server.
+    func sendPasswordReset(email: String) async throws {
+        try await Task.sleep(nanoseconds: 400_000_000)
+    }
+
+    /// Members' own logins are off in the demo, as on the server today.
+    func createLogin(email: String, password: String) async throws -> Bool {
+        throw ServiceError.notOnServer
+    }
+
+    func claimMembership(cardNumber: String, dob: CalendarDay) async throws {
+        throw ServiceError.notOnServer
+    }
+
+    func loadFeatures() async -> AppFeatures { AppFeatures() }
+
+    func loadVisits() async throws -> [CheckinRow] {
+        let today = DemoLaunch.pinnedToday
+        let visits: [(Int, String, String)] = [(1, "17:42", "scan"), (3, "10:15", "scan"), (6, "18:05", "scan"),
+                                               (8, "12:30", "kiosk"), (10, "17:20", "scan"), (13, "10:40", "name")]
+        return visits.enumerated().map { i, v in
+            CheckinRow(id: "demo-visit-\(i)", date: today.adding(days: -v.0).iso, time: v.1,
+                       result: "granted", method: v.2)
+        }
+    }
+
+    private var profileCopy = ProfileRow(email: "sample.member@example.com", phone: "(555) 010-0123",
+                                         address: "1 Sample Street, Toledo, OH",
+                                         emergencyName: "Sample Partner", emergencyPhone: "(555) 010-0456")
+    private var prefsCopy = ContactPrefs()
+
+    func loadProfile() async throws -> ProfileRow { profileCopy }
+
+    func saveProfile(_ profile: ProfileRow, memberID: String) async throws {
+        try await Task.sleep(nanoseconds: 300_000_000)
+        profileCopy = profile
+    }
+
+    func loadContactPrefs(memberID: String) async throws -> ContactPrefs? { prefsCopy }
+
+    func saveContactPrefs(_ prefs: ContactPrefs, memberID: String) async throws {
+        try await Task.sleep(nanoseconds: 300_000_000)
+        prefsCopy = prefs
+    }
+
+    func loadCalendar(from: CalendarDay, to: CalendarDay, signedIn: Bool) async throws -> CalendarData {
+        DemoService.sampleCalendar(today: DemoLaunch.pinnedToday)
+    }
+
+    func loadJoinOptions() async throws -> JoinOptions {
+        DemoService.sampleJoinOptions()
+    }
+
+    /// Nothing is sent: the demo answers with a sample code.
+    func submitSignup(_ payload: SignupPayload) async throws -> SignupReceipt {
+        try await Task.sleep(nanoseconds: 600_000_000)
+        return SignupReceipt(code: "DEMO00", expires: DemoLaunch.pinnedToday.adding(days: 30).iso)
+    }
+
+    // MARK: - The sample calendar
+
+    /// A week like the centre's, on sample rows shaped like the portal's:
+    /// weekly swims and classes, and a few one-off events around the demo day.
+    static func sampleCalendar(today: CalendarDay) -> CalendarData {
+        let classes = [
+            ClassRow(id: "demo-wswim", name: "Women's Open Swim", instructor: nil, room: "Pool",
+                     gender: "Sisters only", age: nil, priceMember: FlexibleNumber(0)),
+            ClassRow(id: "demo-mswim", name: "Men's Open Swim", instructor: nil, room: "Pool",
+                     gender: "Brothers only", age: nil, priceMember: FlexibleNumber(0)),
+            ClassRow(id: "demo-boys", name: "Boys' Swimming Lessons", instructor: "Sample Coach", room: "Pool",
+                     gender: "Brothers only", age: "6–12", priceMember: FlexibleNumber(0)),
+            ClassRow(id: "demo-aqua", name: "Water Aerobics", instructor: "Sample Coach", room: "Pool",
+                     gender: "Sisters only", age: nil, priceMember: FlexibleNumber(5)),
+            ClassRow(id: "demo-pilates", name: "Pilates", instructor: "Sample Instructor", room: "Fitness Studio",
+                     gender: "Sisters only", age: nil, priceMember: FlexibleNumber(5)),
+            ClassRow(id: "demo-yoga", name: "Yoga", instructor: "Sample Instructor", room: "Fitness Studio",
+                     gender: "Co-ed", age: nil, priceMember: FlexibleNumber(0)),
+            ClassRow(id: "demo-zumba", name: "Zumba", instructor: "Sample Instructor", room: "Fitness Studio",
+                     gender: "Sisters only", age: nil, priceMember: FlexibleNumber(5)),
+        ]
+        var sessions: [ClassSessionRow] = []
+        func weekly(_ cls: String, _ days: [Int], _ start: String, _ end: String, note: String? = nil) {
+            for d in days {
+                sessions.append(ClassSessionRow(id: "demo-\(cls)-\(d)-\(start)", classID: "demo-\(cls)", kind: "weekly",
+                                                weekday: d, weeks: "all", date: nil, startTime: start, endTime: end,
+                                                room: nil, note: note, startsOn: nil, endsOn: nil))
+            }
+        }
+        weekly("wswim", [1, 2, 3, 4, 5], "10:00", "14:00")
+        weekly("wswim", [2, 4], "17:00", "21:00")
+        weekly("mswim", [1, 3, 5], "17:00", "21:00")
+        weekly("wswim", [0, 6], "12:00", "14:00")
+        weekly("mswim", [0, 6], "15:00", "17:00")
+        weekly("boys", [2, 4], "17:15", "18:00", note: "Bring goggles and a towel.")
+        weekly("boys", [2, 4], "18:15", "19:00", note: "Bring goggles and a towel.")
+        weekly("aqua", [3], "12:30", "13:30")
+        weekly("pilates", [1, 3], "11:00", "12:00")
+        weekly("yoga", [6], "13:00", "14:00")
+        weekly("zumba", [4], "11:30", "12:30")
+
+        let events = [
+            EventRow(id: "demo-movie", date: today.iso, title: "Family Movie Night", type: "event",
+                     time: "18:30", endTime: "21:00", descr: "A film for all ages in the Lecture Hall. Sample event."),
+            EventRow(id: "demo-dinner", date: today.adding(days: 3).iso, title: "Community Dinner", type: "event",
+                     time: "19:00", endTime: "21:00", descr: "Bring a dish to share. Sample event."),
+            EventRow(id: "demo-youth", date: today.adding(days: 5).iso, title: "Youth Night", type: "event",
+                     time: "19:00", endTime: "21:00", descr: "Games and talks for teens. Sample event."),
+        ]
+        return CalendarData(classes: classes, sessions: sessions, events: events, loadedAt: DemoLaunch.pinnedNow)
+    }
+
+    // MARK: - The sample join form
+
+    static func sampleJoinOptions() -> JoinOptions {
+        let plans = [
+            JoinPlan(id: "demo_single_m", name: "Single Month to Month", price: 30, cycle: "monthly",
+                     seatLimit: 1, adultLimit: 1, processingFee: 5, enhancementFee: 30, descr: "Full center access"),
+            JoinPlan(id: "demo_college_m", name: "College Student (18-24) Month to Month", price: 25, cycle: "monthly",
+                     seatLimit: 1, adultLimit: 1, processingFee: 5, enhancementFee: 30, descr: "Valid student ID required"),
+            JoinPlan(id: "demo_fam2_m", name: "Family — 2 adults, no children", price: 50, cycle: "monthly",
+                     seatLimit: 2, adultLimit: 2, processingFee: 10, enhancementFee: 60, descr: "Family access"),
+            JoinPlan(id: "demo_fam4_m", name: "Family — 2 adults + 1-2 children", price: 75, cycle: "monthly",
+                     seatLimit: 4, adultLimit: 2, processingFee: 20, enhancementFee: 75, descr: "Family access"),
+            JoinPlan(id: "demo_single_a", name: "Single Annual", price: 330, cycle: "annual",
+                     seatLimit: 1, adultLimit: 1, processingFee: 5, enhancementFee: 30, descr: "1 month free with prepaid annual"),
+            JoinPlan(id: "demo_fam4_a", name: "Family Annual — 2 adults + 1-2 children", price: 825, cycle: "annual",
+                     seatLimit: 4, adultLimit: 2, processingFee: 20, enhancementFee: 75, descr: "1 month free with prepaid annual"),
+        ]
+        func doc(_ type: String, _ title: String) -> LegalDoc {
+            LegalDoc(docType: type, version: 1, title: title,
+                     bodyHTML: "<p><b>Sample text.</b> In the app this is the centre's own \(title), word for word, as published on the member portal.</p>",
+                     sha256: String(repeating: "0", count: 64))
+        }
+        return JoinOptions(config: SignupConfig(open: true, minAge: 18), plans: plans,
+                           docs: ["waiver": doc("waiver", "Membership Authorization Release Form"),
+                                  "waiver_pool": doc("waiver_pool", "Swimming Pool Waiver"),
+                                  "photo": doc("photo", "Media Release Consent Form")])
     }
 
     // MARK: - The sample household

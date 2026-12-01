@@ -23,6 +23,20 @@ enum ErrorText {
         return readableMessage(error) ?? signInFailed
     }
 
+    static let resetEmail = "Please enter the email address on your account."
+    static let resetLimited = "Too many reset emails were asked for just now. Wait a few minutes, then try again, or ask at the front desk."
+    static let resetFailed = "Could not send the reset email. Try again, or ask at the front desk."
+
+    /// The error line on "Reset your password".
+    static func passwordReset(_ error: Error) -> String {
+        if NetworkErrors.isOffline(error) { return offline }
+        switch error as? PasswordReset.Failure {
+        case .rateLimited?: return resetLimited
+        case .refused(let message?)?: return message
+        default: return resetFailed
+        }
+    }
+
     /// A message written for people, if the error carries one.
     static func readableMessage(_ error: Error) -> String? {
         if let described = (error as? LocalizedError)?.errorDescription,

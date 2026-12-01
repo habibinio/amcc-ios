@@ -1,16 +1,24 @@
 # AMCC member app (iPhone)
 
-A native SwiftUI version of the Al-Madinah Community Center member app,
-ported from the web app in `Downloads/amcc-member-app` (live at
-amcc-next-preview.netlify.app). Members sign in with the email and password
-the front desk set up, and get their card, their household, the week's
-timetable and the centre's notices.
+The Al-Madinah Community Center member app for iPhone, in SwiftUI. Rebuilt
+from zero in November 2026 around four tabs (Home, Schedule, News,
+Account), a card that is one tap from every screen, and a "Become a member"
+form. Members sign in with the email and password the front desk set up;
+anyone can look around as a guest or apply to join.
 
-It reads the same Supabase project as the web app, with the public anon key
+It reads the same Supabase project as the portal, with the public anon key
 and the member's own session only. Row Level Security on the server decides
-what each member can see. The app writes nothing except `issue_my_card()`,
-which gives a member a digital card number when they have none, and
-`request_account_deletion()`, which files a "delete my account" request.
+what each person can see. What the app writes:
+
+| Call | When |
+|---|---|
+| `issue_my_card()` | a member with no card number taps "Get my card number" |
+| `members` (own row: phone, address, emergency contact) | Account → Contact details |
+| `member_contact_prefs` (own row) | Account → Messages from the centre |
+| Supabase Auth password change | Account → Change password |
+| `request_account_deletion()` | Account → Delete my account |
+| `submit_signup_request(p)` | Become a member → Send (the portal's own sign-up request, source `ios`) |
+| Supabase Auth sign-up + `claim_my_membership()` | "Make your app login": built, but hidden until the centre switches it on |
 
 Kept outside `Downloads/amcc` on purpose: that repo auto-deploys to
 production on every push.
@@ -23,18 +31,19 @@ for the listing draft.
 
 | Screen | What it does |
 |---|---|
-| Sign in | Email + password (Supabase Auth). Help, Privacy and Terms links underneath. "Signed in but not linked" has its own screen (with "Delete this login"). |
-| Could not load | Signed in, but the membership did not load and no card is saved: "Try again" or "Sign out" (never the sign-in form again). |
-| Home | Today: open or closed, what is on now and next, the day's sessions, membership status. |
-| Schedule | One day at a time, up to 8 weeks ahead. One-off events show in the current week only. |
-| Card | Name, plan, QR code and Code 128 of `members.fob_id`. Works with no signal from a copy saved on the phone. Keeps the screen awake. "Get my card number" when there is none. Then household, membership, payment, About, Sign out, **Delete my account**. |
-| Family | "Everyone on this card", from `my_household_roster()`. Read-only. |
-| Notices | The centre's `announcements` (status sent), picked for this member as the portal does: staff-only never, "active" and "expiring" by the member's standing, the last 90 days. Saved for no signal. |
-| About | Contact (Maps, call, email), posted opening hours, the pool rule, Help / Contact / Privacy Policy / Terms / privacy choices in an in-app browser, app version (and the server, on a test build). |
+| Sign in (first screen) | The staff portal's and the desk assistant's sign-in, for the phone (`SignInScreen.swift`, their colours in `Portal`): the logo navy panel, then one card with email and password (Show password), **Forgot password?**, Sign in, **Become a member**, Look around first and the centre's phone; Terms, Privacy, Help, Contact and the version underneath. "Make your app login" shows only when the centre has switched it on (`app_features()`). |
+| Forgot password | The portal's own reset email (`PasswordReset.swift`: `/auth/v1/recover` without PKCE, so the link works in any browser). The link opens the portal, where the new password is chosen; the member then signs in here. |
+| Sign in (sheet) | The same page as a sheet from a guest's Home or Account, with Cancel. "Signed in but not linked" has its own screen (with "Delete this login"). |
+| Could not load | Signed in, but the membership did not load and no card is saved: "Try again" or "Sign out". |
+| Home | Greeting and date, open or closed now and who for, the card panel ("Show it at the desk"), On now and next, the latest news, today's hours. A guest sees "Not a member yet?" instead of the card. |
+| Card | Full screen, brightness up, screen kept awake: name, plan, QR code and Code 128 of `members.fob_id`, standing. Works with no signal from the copy saved on the phone. "Get my card number" when there is none. Opened from Home and the card button on every other tab. |
+| Schedule | The portal's calendar (`classes`, `class_sessions`, `events`): a day strip up to 8 weeks ahead, filters for who (everyone / sisters / brothers) and what (Pool / Classes / Events), each item opens to its details and "Add to calendar". Saved for no signal. |
+| News | The centre's `announcements` (status sent), picked as the portal does: staff-only never, "active" and "expiring" by the member's standing, the last 90 days; a guest sees only notices for everyone. New ones marked. Saved for no signal. |
+| Account | Show my card; Membership, Household (`my_household_roster()`), Your visits (`checkins`); Contact details, Messages from the centre, Change password; Hours, address and phone; the five policy pages; Sign out; **Delete my account**. |
+| Become a member | Five steps: you, your family, plan, the centre's forms (read and signed on the phone; a parent signs for a child), review, then a request code. The rules mirror the portal's `signup-rules.js` and the server checks them again. |
 | Delete my account | Says what happens (the centre deletes the login and record within 30 days; some records are kept as the Privacy Policy says; it does not cancel payments), confirms, files the request, then signs the phone out. Falls back to email/call when the server has no request function. |
 
-Plan, household and payment changes say "made at the front desk", as the
-web app does in live mode.
+Plan, household and payment changes say "made at the front desk".
 
 ## Layout
 
@@ -42,14 +51,14 @@ web app does in live mode.
     Config/                  Debug.xcconfig (staging), Release.xcconfig (production), Info.plist
     Sources/App              app entry, AppModel (state), Theme (colours, fonts)
     Sources/Models           Supabase rows and the membership the screens print
-    Sources/Core             pure logic: timetable, notices, dates, card number, Code 128, config, links
-    Sources/Services         SupabaseService, saved card and notices, connectivity, notice read state
-    Sources/Views            SwiftUI screens
+    Sources/Core             pure logic: opening hours, the calendar, join rules, notices, dates, card number, Code 128, config, links
+    Sources/Services         SupabaseService, saved card / calendar / notices, connectivity, notice read state
+    Sources/Views            SwiftUI screens: Root (welcome, sign in, tabs), Home, Card, Schedule, News, Account, Join, Shared
     Sources/Demo             demo mode: sample data, Debug builds only (see below)
     Resources/               asset catalog (icon in every size, logo, mark, colours), PrivacyInfo.xcprivacy
     Tests/                   unit tests: pure logic, AppModel flows, staging payloads
     UITests/                 the screen tour: every screen in demo mode, photographed
-    server/                  SQL the app needs on the server (account deletion requests)
+    server/                  SQL the app needs on the server (account deletion requests; members' own login, off by default)
     AppStore/                owner's checklist and the listing draft
     .github/workflows/ios.yml         CI: build, bundle check, tests, screenshots, Appetize
     .github/workflows/testflight.yml  Release build, checks, TestFlight upload (when switched on)
@@ -107,10 +116,12 @@ uploads them as the **screenshots** artifact (with
 publishes the build to Appetize. Download the pictures from the run's page,
 or `gh run download <run-id> -n screenshots`.
 
-The tour also photographs the main screens at the largest accessibility
-text size (`30-large-*`), the delete-account flow (`21`-`24`), the
-could-not-load screen (`25`) and the Privacy Policy in the in-app browser
-(`26`).
+The tour's pictures: the sign-in page, its error message, the typed form
+and "Forgot password?" (`01`-`03b`), the guest and the guest's sign-in
+sheet (`04`-`07`), the member tour (`10`-`18`), the card with no signal and with
+no number (`26`, `27`), the delete-account flow (`28`, `29`), could not
+load (`30`), not linked (`31`), the whole join form (`40`-`45`) and the
+main screens at the largest accessibility text size (`50`-`54`).
 
 The app is light-only on purpose (`UIUserInterfaceStyle` is Light in
 Info.plist), so there is no dark set.
@@ -124,7 +135,8 @@ the TestFlight check fails if any sample text is in the binary), and only
 starts from launch arguments, which an installed app never receives:
 
     -AMCCDemo YES                               signed in, on Home
-    -AMCCDemo YES -AMCCDemoScreen signIn        the sign-in form (any email signs in)
+    -AMCCDemo YES -AMCCDemoScreen signIn        signed out: the Welcome screen (any email signs in)
+    -AMCCDemo YES -AMCCDemoScreen guest         looking around as a guest
     -AMCCDemo YES -AMCCDemoScreen notLinked     signed in, not linked to a membership
     -AMCCDemo YES -AMCCDemoScreen offline       no signal: the saved card
     -AMCCDemo YES -AMCCDemoScreen noCard        no card number yet
@@ -173,6 +185,14 @@ Package Manager.
 - The production anon key in `Config/Release.xcconfig` answers a read-only
   plan query (200). Nothing was written to production.
 
+Again for the rebuild (2026-11-28, staging, rolled back):
+
+- The join form's exact payload passes staging's own sign-up validator for
+  a single adult and for a family with a child signed for by a parent; the
+  wrong family plan is refused with the message the app shows.
+- `claim_my_membership()` links a login only when the card number, date of
+  birth and email all match, and stops after 5 tries an hour.
+
 ## Notes
 
 - **Code 128 is encoded in Swift, not by Core Image.** The encoder is the web
@@ -182,9 +202,16 @@ Package Manager.
   app prints. The QR code does use Core Image (`CIQRCodeGenerator`, level M).
 - **Times are Toledo time.** "Today", "on now" and the opening hours use
   America/New_York whatever the phone's time zone.
-- **The timetable is built in**, as in the web app; it should move to the
-  server's class tables when the centre wants to post its own. Notices come
-  from the server (`announcements`). A notice looks new (gold edge, red dot,
-  tab count) only in its first 14 days, until opened.
-- Not yet ported: the web app's class sign-up ("Register" / "Going"), which
-  is kept only on the phone in the web app as well, and swipe between tabs.
+- **The look is the staff portal's** ("CLEAN LOOK", 2026-11-24): `Theme.swift`
+  holds its colours value for value (logo navy `#1F3F58` for the card and
+  brand panels, `#22578A` for every action, white cards with a `#DFE5EC`
+  border on `#F3F5F8`, rose/blue/grey for sisters/brothers/everyone). The
+  old gold is retired as on the portal; its names now hold blues and amber.
+  The sign-in page is the portal's sign-in (`SignInScreen.swift`).
+- **The calendar comes from the portal** (`classes`, `class_sessions`,
+  `events`), so what staff post there shows in the app. The posted opening
+  hours (who the building is open to, by day and hour) are built in, as on
+  the portal (`Sources/Core/Hours.swift`). A notice looks new only in its
+  first 14 days, until opened.
+- **Check-in is the card at the desk scanner.** The app shows the code; the
+  desk records the visit, and Account → Your visits lists them.

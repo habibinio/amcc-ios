@@ -1,5 +1,6 @@
 import SafariServices
 import SwiftUI
+import UIKit
 
 /// The in-app browser (Safari's own view) for the centre's web pages: the
 /// policies, Help and Contact. The member reads them without leaving the app,
@@ -11,7 +12,7 @@ struct SafariView: UIViewControllerRepresentable {
         let configuration = SFSafariViewController.Configuration()
         configuration.barCollapsingEnabled = true
         let controller = SFSafariViewController(url: url, configuration: configuration)
-        controller.preferredControlTintColor = UIColor(Theme.deep)
+        controller.preferredControlTintColor = UIColor(Theme.action)
         controller.dismissButtonStyle = .close
         return controller
     }

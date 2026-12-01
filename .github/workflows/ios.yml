@@ -203,6 +203,7 @@ jobs:
           bash .github/check-bundle.sh "$DERIVED_DATA/Build/Products/Debug-iphonesimulator/AMCC.app" "${{ steps.server.outputs.kind }}"
 
       - name: Run unit tests
+        id: unit
         run: |
           set -o pipefail
           xcodebuild test-without-building \
@@ -382,8 +383,11 @@ jobs:
       # the root of the zip. This is the Debug build the tests just used,
       # without the unit-test bundle the test host carries. The copy is
       # unzipped, installed and launched here first to prove the zip works.
+      # It needs the build and the unit tests to have passed, not the
+      # screen tour: a failed screenshot does not hold back the Appetize link.
       - name: Package the simulator app for Appetize
-        if: env.PHOTO_RUN == 'true' && inputs.appetize
+        id: package
+        if: ${{ !cancelled() && env.PHOTO_RUN == 'true' && inputs.appetize && steps.unit.outcome == 'success' }}
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -422,7 +426,7 @@ jobs:
       # through the repo variable APPETIZE_PUBLIC_KEY, or else by its bundle
       # id in the account's app list.
       - name: Publish to Appetize
-        if: env.PHOTO_RUN == 'true' && inputs.appetize
+        if: ${{ !cancelled() && env.PHOTO_RUN == 'true' && inputs.appetize && steps.package.outcome == 'success' }}
         env:
           APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
           APPETIZE_PUBLIC_KEY: ${{ vars.APPETIZE_PUBLIC_KEY }}

@@ -51,6 +51,18 @@ struct CardCache {
     func clear() { file.clear() }
 }
 
+/// The centre's calendar as last loaded, so Schedule still shows with no
+/// signal. Public information, so it is kept across sign-out.
+struct CalendarCache {
+    var fileName = "calendar.json"
+
+    private var file: SavedFile<CalendarData> { SavedFile(fileName: fileName) }
+
+    func save(_ data: CalendarData) { file.save(data) }
+    func load() -> CalendarData? { file.load() }
+    func clear() { file.clear() }
+}
+
 /// The notices last shown, so the Notices tab is not empty with no signal.
 /// Removed on sign-out with the card.
 struct NoticeCache {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Picks the screen for where the member is: launching, signing in, not
-/// linked yet, or in the app.
+/// Picks the screen for where the person is: launching, welcome, browsing as
+/// a guest, in the app, or signed in but not linked yet.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -22,18 +22,18 @@ struct RootView: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                 }
-            case .signedOut:
-                SignInView()
+            case .welcome:
+                WelcomeView()
+            case .guest, .ready:
+                MainTabView()
             case .notLinked:
                 NotLinkedView()
             case .loadFailed(let message):
                 LoadFailedView(message: message)
-            case .ready:
-                MainTabView()
             }
         }
-        // Navy screens get light status-bar text; the cream app gets dark.
-        .preferredColorScheme(model.phase == .ready ? .light : .dark)
+        // The navy screens get light status-bar text; the app itself is light.
+        .preferredColorScheme(model.phase == .ready || model.phase == .guest ? .light : .dark)
         .task { await model.start() }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
@@ -43,8 +43,8 @@ struct RootView: View {
     }
 }
 
-/// The navy brand screen with the logo, used before the member is in the app.
-/// The logo file is a flat navy field, so it sits on the same navy with no edge.
+/// The navy brand screen with the logo, used before the person is in the app:
+/// the portal's loading screen, its white logo on the logo navy.
 struct BrandBackdrop<Content: View>: View {
     let content: Content
 
@@ -56,31 +56,19 @@ struct BrandBackdrop<Content: View>: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 0) {
-                    Image("Logo")
+                    Image("Lockup")
+                        .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(maxWidth: 232)
-                        .accessibilityLabel(Centre.name)
-                    Rectangle()
-                        .fill(Color.white.opacity(0.42))
-                        .frame(width: 132, height: 1)
-                        .padding(.top, 22)
-                        .padding(.bottom, 20)
-                        .accessibilityHidden(true)
-                    Text("Your card, your classes, your centre.")
-                        .font(Fonts.serif(25, relativeTo: .title))
+                        .frame(maxWidth: 220)
                         .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 300)
-                    CapsLabel("Toledo, Ohio", color: Theme.splashSoft,
-                              font: .caption.weight(.semibold), tracking: 1.8)
-                        .padding(.top, 13)
+                        .accessibilityLabel("AMCC, \(Centre.name)")
                     content
-                        .frame(maxWidth: 300)
-                        .padding(.top, 28)
+                        .frame(maxWidth: 420)
+                        .padding(.top, 24)
                 }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 38)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 32)
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)

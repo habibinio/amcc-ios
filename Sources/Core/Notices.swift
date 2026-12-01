@@ -65,8 +65,10 @@ enum NoticeBoard {
     /// notices never reach a member; 'active' needs an active membership;
     /// 'expiring' needs an expiry in the next 30 days; anything else is for all.
     static func isFor(audience: String?, membership m: MembershipSnapshot?, today: CalendarDay) -> Bool {
-        guard let m else { return false }
-        switch (nonEmpty(audience) ?? "all").lowercased() {
+        let audience = (nonEmpty(audience) ?? "all").lowercased()
+        // A guest (no membership) sees only what is for everyone.
+        guard let m else { return audience == "all" }
+        switch audience {
         case "staff":
             return false
         case "active":

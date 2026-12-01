@@ -27,28 +27,71 @@ final class ScreenTour: XCTestCase {
         continueAfterFailure = false
     }
 
-    // MARK: - One launch per test
+    // MARK: - Signed out
 
     @MainActor
-    func test01SignIn() throws {
+    func test01Welcome() throws {
         try XCTSkipIf(isStoreTour, "not in the store set")
         launch("signIn")
-        XCTAssert(app.textFields.firstMatch.waitForExistence(timeout: 20), "the sign-in form")
-        shot("01-signin")
+        let email = app.textFields["signin-email"]
+        XCTAssert(email.waitForExistence(timeout: 20), "the sign-in page")
+        XCTAssertEqual(email.label, "Email address", "VoiceOver names the field")
+        shot("01-welcome")
         if isShortTour { return }
 
-        button("Sign in").tap()
+        // An empty form: the red message above the fields.
+        let signIn = button("Sign in")
+        scrollUntilHittable(signIn)
+        signIn.tap()
         XCTAssert(text(containing: "Enter your email").waitForExistence(timeout: 5), "the empty-form error")
         shot("02-signin-error")
+
+        // Typed in, with the password shown.
+        type("member@example.com", into: email)
+        let secret = app.secureTextFields["signin-password"]
+        type("sample-pass", into: secret)
+        XCTAssertEqual(secret.label, "Password", "VoiceOver names the field")
+        button("Show password").tap()
+        XCTAssert(app.textFields["signin-password"].waitForExistence(timeout: 5), "the password, shown")
+        shot("02b-signin-filled")
+
+        // Forgot password: the reset email, then "Reset link sent".
+        let forgot = button("Forgot password?")
+        scrollUntilHittable(forgot)
+        forgot.tap()
+        XCTAssert(text(containing: "Reset your password").waitForExistence(timeout: 5), "the reset sheet")
+        shot("03-forgot-password")
+        button("Send reset link").tap()
+        XCTAssert(text(containing: "Reset link sent").waitForExistence(timeout: 5), "the link-sent message")
+        shot("03b-reset-sent")
     }
 
     @MainActor
-    func test02NotLinked() throws {
+    func test02Guest() throws {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
-        launch("notLinked")
-        XCTAssert(text(containing: "linked to a membership").waitForExistence(timeout: 20), "the not-linked screen")
-        shot("03-not-linked")
+        launch("signIn")
+        let lookAround = button("Look around first")
+        XCTAssert(lookAround.waitForExistence(timeout: 20), "the welcome screen")
+        scrollUntilHittable(lookAround)
+        lookAround.tap()
+        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 10), "the tabs")
+        XCTAssert(text(containing: "Not a member yet").waitForExistence(timeout: 5), "the guest's Home")
+        shot("04-guest-home")
+        tab("Schedule")
+        shot("05-guest-schedule")
+        tab("Account")
+        XCTAssert(text(containing: "looking around as a guest").waitForExistence(timeout: 5), "the guest's Account")
+        shot("06-guest-account")
+
+        // Sign in from Account: the same sign-in page, as a sheet.
+        button("Sign in").tap()
+        XCTAssert(app.textFields["signin-email"].waitForExistence(timeout: 5), "the sign-in sheet")
+        shot("07-guest-signin-sheet")
+        button("Cancel").tap()
+        XCTAssert(text(containing: "looking around as a guest").waitForExistence(timeout: 5), "back on Account")
     }
+
+    // MARK: - A member
 
     @MainActor
     func test03MemberTour() throws {
@@ -57,82 +100,72 @@ final class ScreenTour: XCTestCase {
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
         noteSampleMarker()
 
-        // Home
-        shot("04-home")
+        // Home and the card
+        XCTAssert(text(containing: "Good evening").waitForExistence(timeout: 5), "Home")
+        shot("10-home")
         app.swipeUp()
-        shot("05-home-bottom")
+        shot("11-home-bottom")
+        app.swipeDown()
+        buttonContaining("Your card").tap()
+        XCTAssert(button("Done").waitForExistence(timeout: 5), "the card")
+        shot("12-card")
+        button("Done").tap()
 
         // Schedule
         tab("Schedule")
-        XCTAssert(button("Next week").waitForExistence(timeout: 5), "the week stepper")
-        shot("06-schedule-today")
+        XCTAssert(text(containing: "Today").waitForExistence(timeout: 5), "the schedule")
+        shot("13-schedule")
         if !isShortTour {
-            buttonStarting("Sunday").tap()
-            shot("07-schedule-sunday")
-            openSheet(buttonContaining("Open Swim"))
-            shot("08-session-detail")
-            closeSheet()
-            button("Next week").tap()
-            shot("09-schedule-next-week")
+            app.buttons["For sisters"].tap()
+            shot("14-schedule-sisters")
+            app.buttons["Everyone"].tap()
+            let swim = buttonContaining("Women's Open Swim")
+            XCTAssert(swim.waitForExistence(timeout: 5), "a session")
+            swim.tap()
+            XCTAssert(button("Add to Calendar").waitForExistence(timeout: 5), "the session detail")
+            shot("15-session-detail")
+            back()
         }
 
-        // Card, family, membership, About, sign-out
-        tab("Card")
-        XCTAssert(text(containing: "Sample Member").waitForExistence(timeout: 5), "the member card")
-        shot("10-card")
-        if !isShortTour {
-            buttonStarting("Everyone on this card").tap()
-            app.swipeUp(velocity: .slow)
-            shot("11-card-family")
-            openSheet(buttonContaining("Sample Child"))
-            shot("12-household-sheet")
-            closeSheet()
-        }
-        app.swipeUp()
-        app.swipeUp()
-        shot("13-card-account")
-        if !isShortTour {
-            openSheet(buttonContaining("adults"))
-            shot("14-membership-sheet")
-            closeSheet()
-
-            buttonContaining("About the centre").tap()
-            XCTAssert(app.navigationBars.firstMatch.waitForExistence(timeout: 5), "the About screen")
-            shot("15-about")
-            app.swipeUp()
-            shot("15b-about-links")
-            app.swipeUp()
-            shot("15c-about-bottom")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-            XCTAssert(buttonContaining("About the centre").waitForExistence(timeout: 5), "back on the card")
-
-            button("Sign out").tap()
-            XCTAssert(text(containing: "saved card is removed").waitForExistence(timeout: 5), "the sign-out dialog")
-            shot("16-signout-confirm")
-            let cancel = button("Cancel")
-            if cancel.exists {
-                cancel.tap()
-            } else {
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
-            }
-        }
-
-        // Notices
-        tab("Notices")
+        // News
+        tab("News")
         let notice = buttonContaining("Aqua Fit is filling up")
-        XCTAssert(notice.waitForExistence(timeout: 5), "the notices list")
+        XCTAssert(notice.waitForExistence(timeout: 5), "the news")
         XCTAssertFalse(buttonContaining("Staff rota").exists, "a staff-only notice never reaches a member")
-        shot("17-notices")
-        openSheet(notice)
-        shot("18-notice-open")
+        shot("16-news")
+        if !isShortTour {
+            notice.tap()
+            XCTAssert(text(containing: "Two of five places").waitForExistence(timeout: 5), "a notice")
+            shot("17-news-detail")
+            back()
+        }
+
+        // Account and what it opens
+        tab("Account")
+        XCTAssert(buttonContaining("Plan and payments").waitForExistence(timeout: 5), "Account")
+        shot("18-account")
+        if isShortTour { return }
+        let screens = [("Plan and payments", "19-plan"), ("Household", "20-household"),
+                       ("Your visits", "21-visits"), ("Contact details", "22-contact-details"),
+                       ("Messages from the centre", "23-messages"), ("Change password", "24-password"),
+                       ("Hours, address and phone", "25-centre")]
+        for screen in screens {
+            let row = buttonContaining(screen.0)
+            scrollUntilHittable(row)
+            row.tap()
+            XCTAssert(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 5), screen.0)
+            Thread.sleep(forTimeInterval: 0.8)
+            shot(screen.1)
+            back()
+        }
     }
 
     @MainActor
     func test04OfflineCard() throws {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         launch("offline")
-        XCTAssert(text(containing: "No signal").waitForExistence(timeout: 20), "the saved card")
-        shot("19-card-offline")
+        XCTAssert(text(containing: "No signal").waitForExistence(timeout: 20), "the saved card opens by itself")
+        shot("26-card-offline")
     }
 
     @MainActor
@@ -140,43 +173,42 @@ final class ScreenTour: XCTestCase {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         launch("noCard")
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
-        tab("Card")
+        buttonContaining("Your card").tap()
         XCTAssert(button("Get my card number").waitForExistence(timeout: 5), "the card-number button")
-        shot("20-card-no-number")
+        shot("27-card-no-number")
     }
 
-    /// Card -> Delete my account -> confirm -> "Request sent" -> Done signs out.
+    /// Account -> Delete my account -> confirm -> "Request sent" -> Done signs out.
     @MainActor
     func test06DeleteAccount() throws {
         try XCTSkipIf(isStoreTour, "not in the store set")
         launch("home")
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
-        tab("Card")
-        let row = buttonContaining("Delete my account")
-        XCTAssert(row.waitForExistence(timeout: 5), "the Delete my account row")
+        tab("Account")
+        // The row is at the foot of a list: it exists only once scrolled to.
+        let row = button("Delete my account")
         scrollUntilHittable(row)
+        XCTAssert(row.waitForExistence(timeout: 5), "the Delete my account row")
         row.tap()
 
         XCTAssert(text(containing: "This asks the centre").waitForExistence(timeout: 5), "the explanation")
-        shot("21-delete-account")
+        shot("28-delete-account")
         let send = app.buttons["delete-account-send"]
         XCTAssert(send.waitForExistence(timeout: 5), "the red button")
         scrollUntilHittable(send)
         send.tap()
 
         XCTAssert(text(containing: "Delete your AMCC account?").waitForExistence(timeout: 5), "the confirmation")
-        shot("22-delete-confirm")
         let confirm = app.sheets.buttons["Delete my account"].exists
             ? app.sheets.buttons["Delete my account"]
             : (app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Delete my account")).allElementsBoundByIndex.last ?? button("Delete my account"))
         confirm.tap()
 
         XCTAssert(text(containing: "Request sent").waitForExistence(timeout: 10), "the confirmation screen")
-        shot("23-delete-sent")
+        shot("29-delete-sent")
         if isShortTour { return }
         button("Done").tap()
-        XCTAssert(app.textFields.firstMatch.waitForExistence(timeout: 10), "signed out: the sign-in form")
-        shot("24-after-delete")
+        XCTAssert(button("Look around first").waitForExistence(timeout: 10), "signed out: Welcome")
     }
 
     @MainActor
@@ -184,53 +216,98 @@ final class ScreenTour: XCTestCase {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         launch("loadFailed")
         XCTAssert(text(containing: "Could not load your membership").waitForExistence(timeout: 20), "the could-not-load screen")
-        shot("25-load-failed")
+        shot("30-load-failed")
         button("Try again").tap()
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 10), "Try again opens the app")
     }
 
-    /// A policy page in the in-app browser (needs the runner's network).
     @MainActor
-    func test08PolicyPage() throws {
+    func test08NotLinked() throws {
+        try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
+        launch("notLinked")
+        XCTAssert(text(containing: "isn't linked to a membership").waitForExistence(timeout: 20), "the not-linked screen")
+        shot("31-not-linked")
+    }
+
+    /// Become a member, all five steps, on the demo's sample plans and forms.
+    @MainActor
+    func test09Join() throws {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         launch("signIn")
-        let privacy = button("Privacy Policy")
-        XCTAssert(privacy.waitForExistence(timeout: 20), "the footer link")
-        privacy.tap()
-        // Safari's view loads the live page (its contents are not in the
-        // app's accessibility tree, so there is nothing to wait on): give it
-        // time, then photograph whatever it shows.
-        Thread.sleep(forTimeInterval: 25)
-        shot("26-privacy-policy")
+        let become = button("Become a member")
+        XCTAssert(become.waitForExistence(timeout: 20), "the welcome screen")
+        scrollUntilHittable(become)
+        become.tap()
+        XCTAssert(text(containing: "Step 1 of 5").waitForExistence(timeout: 10), "step 1")
+        shot("40-join-you")
+
+        type("Sample", into: app.textFields["First name"])
+        type("Joiner", into: app.textFields["Last name"])
+        type("3/14/1988", into: app.textFields["Date of birth (MM/DD/YYYY)"])
+        type("4195550100", into: app.textFields["Phone"])
+        shot("40b-join-you-filled")
+        next()
+        XCTAssert(text(containing: "Step 2 of 5").waitForExistence(timeout: 5), "step 2")
+        shot("41-join-family")
+        next()
+
+        XCTAssert(text(containing: "Step 3 of 5").waitForExistence(timeout: 5), "step 3")
+        let plan = buttonContaining("Single Month to Month")
+        XCTAssert(plan.waitForExistence(timeout: 5), "a plan")
+        plan.tap()
+        shot("42-join-plan")
+        next()
+
+        XCTAssert(text(containing: "Step 4 of 5").waitForExistence(timeout: 5), "step 4")
+        shot("43-join-forms")
+        for label in ["Membership Authorization Release Form", "Swimming Pool Waiver"] {
+            let toggle = app.switches.matching(NSPredicate(format: "label CONTAINS[c] %@", "agree to the " + label)).firstMatch
+            XCTAssert(toggle.waitForExistence(timeout: 5), label)
+            scrollUntilHittable(toggle)
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        }
+        let name = app.textFields["Type your full name to sign"]
+        scrollUntilHittable(name)
+        type("Sample Joiner", into: name)
+        shot("43b-join-forms-signed")
+        next()
+
+        XCTAssert(text(containing: "Step 5 of 5").waitForExistence(timeout: 5), "step 5")
+        shot("44-join-review")
+        dismissKeyboard()
+        let sendButton = button("Send my sign-up")
+        scrollUntilHittable(sendButton)
+        sendButton.tap()
+        // The code is read out letter by letter ("A M C C - D E M O 0 0").
+        XCTAssert(text(containing: "Sent. Thank you").waitForExistence(timeout: 10), "sent")
+        XCTAssert(text(containing: "D E M O 0 0").exists, "the code")
+        shot("45-join-sent")
     }
 
     /// The main screens at the largest accessibility text size.
     @MainActor
-    func test09LargeText() throws {
+    func test10LargeText() throws {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         launch("home", extra: largeText)
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
-        shot("30-large-home")
+        shot("50-large-home")
         tab("Schedule")
-        shot("31-large-schedule")
-        tab("Card")
-        shot("32-large-card")
-        app.swipeUp()
-        app.swipeUp()
-        shot("33-large-card-account")
-        tab("Notices")
-        shot("34-large-notices")
+        shot("51-large-schedule")
+        tab("News")
+        shot("52-large-news")
+        tab("Account")
+        shot("53-large-account")
 
         launch("signIn", extra: largeText)
-        XCTAssert(app.textFields.firstMatch.waitForExistence(timeout: 20), "the sign-in form")
-        shot("35-large-signin")
+        XCTAssert(button("Sign in").waitForExistence(timeout: 20), "the welcome screen")
+        shot("54-large-welcome")
     }
 
-    /// Xcode's accessibility audit on every tab and the sign-in form. It never
-    /// fails the tour: every issue goes into accessibility-audit.txt (in the
-    /// screenshots artifact), to be read and fixed.
+    /// Xcode's accessibility audit on every tab and the welcome screen. It
+    /// never fails the tour: every issue goes into accessibility-audit.txt
+    /// (in the screenshots artifact), to be read and fixed.
     @MainActor
-    func test10AccessibilityAudit() throws {
+    func test11AccessibilityAudit() throws {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         var report: [String] = []
         func audit(_ screen: String) {
@@ -246,15 +323,16 @@ final class ScreenTour: XCTestCase {
         }
 
         launch("signIn")
-        XCTAssert(app.textFields.firstMatch.waitForExistence(timeout: 20), "the sign-in form")
-        audit("sign-in")
+        XCTAssert(button("Sign in").waitForExistence(timeout: 20), "the welcome screen")
+        audit("welcome")
 
         launch("home")
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
+        Thread.sleep(forTimeInterval: 1.5)
         audit("home")
-        for name in ["Schedule", "Card", "Notices"] {
+        for name in ["Schedule", "News", "Account"] {
             tab(name)
-            Thread.sleep(forTimeInterval: 0.6)
+            Thread.sleep(forTimeInterval: 1.5)
             audit(name.lowercased())
         }
 
@@ -273,27 +351,26 @@ final class ScreenTour: XCTestCase {
     /// The App Store set: no "Sample data" tag (the names still say Sample),
     /// on the largest iPhone, so the PNGs are the size App Store Connect asks for.
     @MainActor
-    func test11StoreScreens() throws {
+    func test12StoreScreens() throws {
         try XCTSkipUnless(isStoreTour, "store set only")
         launch("home", extra: ["-AMCCDemoTag", "NO"])
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
         shot("store-1-home")
+        buttonContaining("Your card").tap()
+        XCTAssert(button("Done").waitForExistence(timeout: 5), "the card")
+        shot("store-2-card")
+        button("Done").tap()
         tab("Schedule")
-        XCTAssert(button("Next week").waitForExistence(timeout: 5), "the week stepper")
-        shot("store-2-schedule")
-        tab("Card")
-        XCTAssert(text(containing: "Sample Member").waitForExistence(timeout: 5), "the member card")
-        shot("store-3-card")
-        buttonStarting("Everyone on this card").tap()
-        app.swipeUp(velocity: .slow)
-        shot("store-4-family")
-        tab("Notices")
-        XCTAssert(buttonContaining("Aqua Fit").waitForExistence(timeout: 5), "the notices")
-        shot("store-5-notices")
+        shot("store-3-schedule")
+        tab("News")
+        XCTAssert(buttonContaining("Aqua Fit").waitForExistence(timeout: 5), "the news")
+        shot("store-4-news")
+        tab("Account")
+        shot("store-5-account")
 
         launch("signIn", extra: ["-AMCCDemoTag", "NO"])
-        XCTAssert(app.textFields.firstMatch.waitForExistence(timeout: 20), "the sign-in form")
-        shot("store-6-signin")
+        XCTAssert(button("Sign in").waitForExistence(timeout: 20), "the welcome screen")
+        shot("store-6-welcome")
     }
 
     // MARK: - Helpers
@@ -332,45 +409,66 @@ final class ScreenTour: XCTestCase {
         }
     }
 
-    /// Swipes up (at most five times) until element can be tapped.
+    @MainActor
+    private func tab(_ name: String) {
+        let item = app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", name)).firstMatch
+        XCTAssert(item.waitForExistence(timeout: 5), "the \(name) tab")
+        item.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
+    /// The navigation bar's back button.
+    @MainActor
+    private func back() {
+        let backButton = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssert(backButton.waitForExistence(timeout: 5), "the back button")
+        backButton.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
+    /// Closes the keyboard with the Done button above it (the number pads
+    /// have no key of their own), so it cannot cover the buttons below.
+    @MainActor
+    private func dismissKeyboard() {
+        guard app.keyboards.count > 0 else { return }
+        let done = app.toolbars.buttons["Done"]
+        if done.exists {
+            done.tap()
+        } else {
+            app.swipeDown()
+        }
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
+    /// "Next" at the foot of a join step.
+    @MainActor
+    private func next() {
+        dismissKeyboard()
+        let nextButton = button("Next")
+        scrollUntilHittable(nextButton)
+        nextButton.tap()
+    }
+
+    @MainActor
+    private func type(_ value: String, into field: XCUIElement) {
+        XCTAssert(field.waitForExistence(timeout: 5), "\(field)")
+        scrollUntilHittable(field)
+        field.tap()
+        field.typeText(value)
+    }
+
+    /// Swipes up (at most six times) until `element` can be tapped.
     @MainActor
     private func scrollUntilHittable(_ element: XCUIElement) {
-        for _ in 0..<5 {
+        for _ in 0..<6 {
             if element.exists && element.isHittable { return }
             app.swipeUp()
         }
     }
 
     @MainActor
-    private func tab(_ name: String) {
-        let item = app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", name)).firstMatch
-        XCTAssert(item.waitForExistence(timeout: 5), "the \(name) tab")
-        item.tap()
-    }
-
-    @MainActor
-    private func openSheet(_ trigger: XCUIElement) {
-        XCTAssert(trigger.waitForExistence(timeout: 5), "\(trigger)")
-        trigger.tap()
-        XCTAssert(button("Close").waitForExistence(timeout: 5), "the sheet")
-    }
-
-    @MainActor
-    private func closeSheet() {
-        let close = button("Close")
-        close.tap()
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: close)
-        wait(for: [gone], timeout: 5)
-    }
-
-    @MainActor
     private func button(_ label: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
-    }
-
-    @MainActor
-    private func buttonStarting(_ text: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", text)).firstMatch
     }
 
     @MainActor
