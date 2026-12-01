@@ -202,6 +202,12 @@ Again for the rebuild (2026-11-28, staging, rolled back):
   app prints. The QR code does use Core Image (`CIQRCodeGenerator`, level M).
 - **Times are Toledo time.** "Today", "on now" and the opening hours use
   America/New_York whatever the phone's time zone.
+- **The look is the staff portal's** ("CLEAN LOOK", 2026-11-24): `Theme.swift`
+  holds its colours value for value (logo navy `#1F3F58` for the card and
+  brand panels, `#22578A` for every action, white cards with a `#DFE5EC`
+  border on `#F3F5F8`, rose/blue/grey for sisters/brothers/everyone). The
+  old gold is retired as on the portal; its names now hold blues and amber.
+  The sign-in page is the portal's sign-in (`SignInScreen.swift`).
 - **The calendar comes from the portal** (`classes`, `class_sessions`,
   `events`), so what staff post there shows in the app. The posted opening
   hours (who the building is open to, by day and hour) are built in, as on
