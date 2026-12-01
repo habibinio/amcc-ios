@@ -35,14 +35,14 @@ struct HomeView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
                 }
-                .background(Color(.systemGroupedBackground))
+                .background(Theme.paper)
                 .refreshable { await model.refresh() }
                 // No navigation bar on Home: keep scrolled content from running
                 // under the clock and battery.
                 .safeAreaInset(edge: .top, spacing: 0) {
                     Color.clear
                         .frame(height: 0)
-                        .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .top)
+                        .background(Theme.paper, ignoresSafeAreaEdges: .top)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -198,7 +198,7 @@ struct HomeView: View {
                     .accessibilityHidden(true)
             }
             .padding(16)
-            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .portalCard()
         }
         .buttonStyle(.plain)
     }
@@ -229,7 +229,7 @@ struct HomeView: View {
                     .foregroundStyle(Theme.inkSoft)
             }
             .padding(16)
-            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .portalCard()
         }
         .buttonStyle(.plain)
     }
@@ -284,7 +284,7 @@ struct CheckInPanel: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.deep, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Theme.deep, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(alignment: .bottomLeading) {
                 if saved {
                     Label("Saved on this phone", systemImage: "wifi.slash")
@@ -324,6 +324,6 @@ struct JoinPanel: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.deep, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Theme.deep, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }

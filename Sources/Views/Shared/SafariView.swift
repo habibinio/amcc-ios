@@ -12,7 +12,7 @@ struct SafariView: UIViewControllerRepresentable {
         let configuration = SFSafariViewController.Configuration()
         configuration.barCollapsingEnabled = true
         let controller = SFSafariViewController(url: url, configuration: configuration)
-        controller.preferredControlTintColor = UIColor(Theme.deep)
+        controller.preferredControlTintColor = UIColor(Theme.action)
         controller.dismissButtonStyle = .close
         return controller
     }

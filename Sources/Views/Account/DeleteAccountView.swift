@@ -48,7 +48,7 @@ struct DeleteAccountView: View {
                 }
             }
         }
-        .tint(Theme.deep)
+        .tint(Theme.action)
         .interactiveDismissDisabled(isSent || model.deletion == .working)
         .confirmationDialog("Delete your AMCC account?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Delete my account", role: .destructive) {
@@ -90,7 +90,7 @@ struct DeleteAccountView: View {
             Text("Read the Privacy Policy")
                 .font(.subheadline.weight(.semibold))
                 .underline()
-                .foregroundStyle(Theme.deep)
+                .foregroundStyle(Theme.action)
                 .frame(minHeight: 44)
         }
         .buttonStyle(.plain)

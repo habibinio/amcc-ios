@@ -181,7 +181,7 @@ struct JoinPlanStep: View {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: join.form.planID == plan.id ? "checkmark.circle.fill" : "circle")
                             .font(.title3)
-                            .foregroundStyle(join.form.planID == plan.id ? Theme.deep : Theme.inkFaint)
+                            .foregroundStyle(join.form.planID == plan.id ? Theme.action : Theme.inkFaint)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(plan.name)
@@ -407,7 +407,7 @@ struct JoinDoneView: View {
                 .font(.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .portalCard()
 
                 Text("\(Centre.street), \(Centre.cityLine) · \(Centre.phone)")
                     .font(.footnote)
@@ -420,6 +420,6 @@ struct JoinDoneView: View {
             }
             .padding(24)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Theme.paper)
     }
 }

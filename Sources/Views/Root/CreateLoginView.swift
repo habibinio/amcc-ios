@@ -72,7 +72,7 @@ struct CreateLoginView: View {
                 }
             }
         }
-        .tint(Theme.deep)
+        .tint(Theme.action)
         .preferredColorScheme(.light)
     }
 
@@ -145,7 +145,7 @@ struct LinkMembershipView: View {
                 }
             }
         }
-        .tint(Theme.deep)
+        .tint(Theme.action)
         .preferredColorScheme(.light)
     }
 

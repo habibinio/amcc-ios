@@ -104,7 +104,7 @@ struct StatusPill: View {
         switch tone {
         case .good: return Theme.openWash
         case .warning: return Theme.goldWash
-        case .neutral: return Color(.secondarySystemFill)
+        case .neutral: return Theme.privateWash
         case .live: return Theme.liveWash
         }
     }
@@ -139,9 +139,9 @@ struct NoteBanner: View {
 
 // MARK: - Buttons
 
-/// The full-width filled button (navy, or gold on the navy screens).
+/// The full-width filled button: the portal's blue, or white on the navy panels.
 struct PrimaryButtonStyle: ButtonStyle {
-    var fill: Color = Theme.deep
+    var fill: Color = Theme.action
     var text: Color = .white
 
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
@@ -162,30 +162,35 @@ struct PrimaryButtonStyle: ButtonStyle {
                 .frame(maxWidth: .infinity, minHeight: 24)
                 .padding(.vertical, 14)
                 .padding(.horizontal, 16)
-                .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.5)
         }
     }
 }
 
-/// The full-width outlined button.
+/// The full-width second button. On a light screen it is the portal's white
+/// button with a thin grey border and blue words; on the navy panels pass
+/// `color: .white` for a white outline.
 struct SecondaryButtonStyle: ButtonStyle {
-    var color: Color = Theme.deep
+    var color: Color?
 
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration.label
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let fill: Color = color == nil ? (configuration.isPressed ? Theme.surface2 : Theme.card) : .clear
+        return configuration.label
             .font(.body.weight(.semibold))
-            .foregroundStyle(color)
+            .foregroundStyle(color ?? Theme.action)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: 24)
             .padding(.vertical, 13)
             .padding(.horizontal, 16)
+            .background(fill, in: shape)
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(color.opacity(0.6), lineWidth: 1.5)
+                shape.strokeBorder(color ?? Theme.rule, lineWidth: color == nil ? 1 : 1.5)
+                    .opacity(color == nil ? 1 : 0.6)
             }
             .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .opacity(color != nil && configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -226,7 +231,7 @@ struct LinkRow: View {
             Spacer(minLength: 0)
             Image(systemName: systemImage)
                 .font(.body)
-                .foregroundStyle(Theme.deep)
+                .foregroundStyle(Theme.action)
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 2)
@@ -261,7 +266,7 @@ struct HomeSection<Content: View>: View {
                     Button(action: action.run) {
                         Text(action.title)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.deep)
+                            .foregroundStyle(Theme.action)
                             .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                             .contentShape(Rectangle())
                     }
@@ -272,7 +277,18 @@ struct HomeSection<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .portalCard()
+    }
+}
+
+extension View {
+    /// The portal's card: white, rounded, with a thin grey border.
+    func portalCard(cornerRadius: CGFloat = 14) -> some View {
+        background(Theme.card, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Theme.rule, lineWidth: 1)
+            }
     }
 }
 

@@ -28,7 +28,7 @@ struct MainTabView: View {
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
                 .tag(AppTab.account)
         }
-        .tint(Theme.deep)
+        .tint(Theme.action)
         .safeAreaInset(edge: .top, spacing: 0) {
             if !connectivity.isOnline { OfflineBar() }
         }

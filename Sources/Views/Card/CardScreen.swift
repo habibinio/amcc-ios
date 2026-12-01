@@ -33,7 +33,7 @@ struct CardScreen: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .foregroundStyle(Theme.goldLit)
+                        .foregroundStyle(.white)
                 }
             }
         }
@@ -177,7 +177,7 @@ struct MemberCard: View {
                 .fill(Theme.deep)
                 .overlay {
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(Theme.goldLit.opacity(0.35), lineWidth: 1)
+                        .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
                 }
         )
     }

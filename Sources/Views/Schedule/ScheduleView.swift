@@ -129,8 +129,12 @@ struct DayStrip: View {
                             .frame(minWidth: 54)
                             .padding(.vertical, 8)
                             .padding(.horizontal, 4)
-                            .background(isSelected ? Theme.deep : Color(.systemBackground),
-                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(isSelected ? Theme.action : Theme.card,
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(isSelected ? Color.clear : Theme.rule, lineWidth: 1)
+                            }
                         }
                         .buttonStyle(.plain)
                         .id(offset)
@@ -180,8 +184,8 @@ struct FilterBar: View {
                 .foregroundStyle(selected ? Color.white : Theme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
-                .background(selected ? Theme.deep : Color(.systemBackground), in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.deep.opacity(selected ? 0 : 0.25), lineWidth: 1))
+                .background(selected ? Theme.action : Theme.card, in: Capsule())
+                .overlay(Capsule().strokeBorder(selected ? Color.clear : Theme.rule, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

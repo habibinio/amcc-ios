@@ -43,8 +43,8 @@ struct RootView: View {
     }
 }
 
-/// The navy brand screen with the logo, used before the person is in the app.
-/// The logo file is a flat navy field, so it sits on the same navy with no edge.
+/// The navy brand screen with the logo, used before the person is in the app:
+/// the portal's loading screen, its white logo on the logo navy.
 struct BrandBackdrop<Content: View>: View {
     let content: Content
 
@@ -56,11 +56,13 @@ struct BrandBackdrop<Content: View>: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 0) {
-                    Image("Logo")
+                    Image("Lockup")
+                        .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(maxWidth: 200)
-                        .accessibilityLabel(Centre.name)
+                        .frame(maxWidth: 220)
+                        .foregroundStyle(.white)
+                        .accessibilityLabel("AMCC, \(Centre.name)")
                     content
                         .frame(maxWidth: 420)
                         .padding(.top, 24)

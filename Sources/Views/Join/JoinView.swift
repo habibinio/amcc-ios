@@ -60,7 +60,7 @@ struct JoinView: View {
                 Text("What you have typed is not kept.")
             }
         }
-        .tint(Theme.deep)
+        .tint(Theme.action)
         .preferredColorScheme(.light)
         .task { if join.load == .loading { await join.start(model) } }
         .sheet(item: $reading) { doc in
@@ -145,7 +145,7 @@ struct StepHeader: View {
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             ProgressView(value: Double(step.rawValue + 1), total: Double(JoinModel.Step.allCases.count))
-                .tint(Theme.gold)
+                .tint(Theme.action)
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 8)
@@ -170,7 +170,7 @@ struct LegalDocSheet: View {
                     }
                 }
         }
-        .tint(Theme.deep)
+        .tint(Theme.action)
         .preferredColorScheme(.light)
     }
 }
