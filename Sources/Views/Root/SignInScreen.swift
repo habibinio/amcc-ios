@@ -42,6 +42,15 @@ struct SignInScreen: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
+        // The clock and battery are white on this page: keep a strip of the
+        // logo navy behind them, so the white card never scrolls under them.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if presentation == .page {
+                Color.clear
+                    .frame(height: 0)
+                    .background(Portal.brand, ignoresSafeAreaEdges: .top)
+            }
+        }
         .background(Portal.bg.ignoresSafeArea())
         .onAppear { model.signInError = nil }
         // VoiceOver reads a new error out loud; it would not notice it otherwise.
