@@ -33,16 +33,17 @@ struct AccountView: View {
                         } label: {
                             Text("Delete my account")
                         }
-                    } footer: {
+                    } footer: { SectionNote {
                         Text("Asks the centre to delete your login and membership record. You'll see what happens before anything is sent.")
-                    }
+                    } }
                 }
                 Section {
-                } footer: {
+                } footer: { SectionNote {
                     Text(AppVersion.line)
                         .frame(maxWidth: .infinity)
-                }
+                } }
             }
+            .portalList()
             .listStyle(.insetGrouped)
             .navigationTitle("Account")
             .navigationDestination(for: AccountLink.self) { link in
@@ -87,16 +88,16 @@ struct AccountView: View {
         Section {
             HStack(spacing: 14) {
                 Text(String(m.name.prefix(1)))
-                    .font(.title2.weight(.bold))
+                    .font(.ui(.title2, .bold))
                     .foregroundStyle(Theme.goldLit)
                     .frame(width: 52, height: 52)
                     .background(Theme.deep, in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(m.name)
-                        .font(.headline)
+                        .font(.ui(.headline))
                     Text(m.cardCode == nil ? "No card number yet" : "Member \(m.cardNumberText)")
-                        .font(.subheadline.monospacedDigit())
+                        .font(.ui(.subheadline).monospacedDigit())
                         .foregroundStyle(Theme.inkSoft)
                     StatusPill(text: m.standing, tone: m.isPaidUp ? .good : .warning)
                 }
@@ -111,7 +112,7 @@ struct AccountView: View {
             }
         }
 
-        Section("Membership") {
+        Section {
             NavigationLink(value: AccountLink.membership) {
                 LabeledContent("Plan and payments", value: m.plan?.shortName ?? "")
             }
@@ -123,13 +124,13 @@ struct AccountView: View {
             NavigationLink(value: AccountLink.visits) {
                 Text("Your visits")
             }
-        }
+        } header: { SectionLabel("Membership") }
 
-        Section("Settings") {
+        Section {
             NavigationLink(value: AccountLink.contact) { Text("Contact details") }
             NavigationLink(value: AccountLink.notifications) { Text("Messages from the centre") }
             NavigationLink(value: AccountLink.password) { Text("Change password") }
-        }
+        } header: { SectionLabel("Settings") }
     }
 
     // MARK: - A guest
@@ -139,9 +140,9 @@ struct AccountView: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text("You're looking around as a guest.")
-                    .font(.headline)
+                    .font(.ui(.headline))
                 Text("Sign in to see your card and membership, or join the centre.")
-                    .font(.subheadline)
+                    .font(.ui(.subheadline))
                     .foregroundStyle(Theme.inkSoft)
             }
             .padding(.vertical, 4)
@@ -159,7 +160,7 @@ struct AccountView: View {
     // MARK: - The centre
 
     private var centreSection: some View {
-        Section("The centre") {
+        Section {
             NavigationLink(value: AccountLink.about) {
                 Text("Hours, address and phone")
             }
@@ -172,7 +173,7 @@ struct AccountView: View {
                 .accessibilityAddTraits(.isLink)
                 .accessibilityHint("Opens the page on the centre's website")
             }
-        }
+        } header: { SectionLabel("The centre") }
     }
 }
 

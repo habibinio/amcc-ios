@@ -74,7 +74,7 @@ final class ScreenTour: XCTestCase {
         XCTAssert(lookAround.waitForExistence(timeout: 20), "the welcome screen")
         scrollUntilHittable(lookAround)
         lookAround.tap()
-        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 10), "the tabs")
+        XCTAssert(tabBar.waitForExistence(timeout: 10), "the tabs")
         XCTAssert(text(containing: "Not a member yet").waitForExistence(timeout: 5), "the guest's Home")
         shot("04-guest-home")
         tab("Schedule")
@@ -97,7 +97,7 @@ final class ScreenTour: XCTestCase {
     func test03MemberTour() throws {
         try XCTSkipIf(isStoreTour, "not in the store set")
         launch("home")
-        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
+        XCTAssert(tabBar.waitForExistence(timeout: 20), "the tab bar")
         noteSampleMarker()
 
         // Home and the card
@@ -172,7 +172,7 @@ final class ScreenTour: XCTestCase {
     func test05NoCardNumber() throws {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         launch("noCard")
-        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
+        XCTAssert(tabBar.waitForExistence(timeout: 20), "the tab bar")
         buttonContaining("Your card").tap()
         XCTAssert(button("Get my card number").waitForExistence(timeout: 5), "the card-number button")
         shot("27-card-no-number")
@@ -183,7 +183,7 @@ final class ScreenTour: XCTestCase {
     func test06DeleteAccount() throws {
         try XCTSkipIf(isStoreTour, "not in the store set")
         launch("home")
-        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
+        XCTAssert(tabBar.waitForExistence(timeout: 20), "the tab bar")
         tab("Account")
         // The row is at the foot of a list: it exists only once scrolled to.
         let row = button("Delete my account")
@@ -218,7 +218,7 @@ final class ScreenTour: XCTestCase {
         XCTAssert(text(containing: "Could not load your membership").waitForExistence(timeout: 20), "the could-not-load screen")
         shot("30-load-failed")
         button("Try again").tap()
-        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 10), "Try again opens the app")
+        XCTAssert(tabBar.waitForExistence(timeout: 10), "Try again opens the app")
     }
 
     @MainActor
@@ -289,7 +289,7 @@ final class ScreenTour: XCTestCase {
     func test10LargeText() throws {
         try XCTSkipIf(isShortTour || isStoreTour, "not in this tour")
         launch("home", extra: largeText)
-        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
+        XCTAssert(tabBar.waitForExistence(timeout: 20), "the tab bar")
         shot("50-large-home")
         tab("Schedule")
         shot("51-large-schedule")
@@ -327,7 +327,7 @@ final class ScreenTour: XCTestCase {
         audit("welcome")
 
         launch("home")
-        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
+        XCTAssert(tabBar.waitForExistence(timeout: 20), "the tab bar")
         Thread.sleep(forTimeInterval: 1.5)
         audit("home")
         for name in ["Schedule", "News", "Account"] {
@@ -354,7 +354,7 @@ final class ScreenTour: XCTestCase {
     func test12StoreScreens() throws {
         try XCTSkipUnless(isStoreTour, "store set only")
         launch("home", extra: ["-AMCCDemoTag", "NO"])
-        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), "the tab bar")
+        XCTAssert(tabBar.waitForExistence(timeout: 20), "the tab bar")
         shot("store-1-home")
         buttonContaining("Your card").tap()
         XCTAssert(button("Done").waitForExistence(timeout: 5), "the card")
@@ -409,12 +409,17 @@ final class ScreenTour: XCTestCase {
         }
     }
 
+    /// The glass tab bar (GlassTabBar), found by its Home button.
+    @MainActor
+    private var tabBar: XCUIElement { app.buttons["tab-home"] }
+
     @MainActor
     private func tab(_ name: String) {
-        let item = app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", name)).firstMatch
+        let item = app.buttons["tab-\(name.lowercased())"]
         XCTAssert(item.waitForExistence(timeout: 5), "the \(name) tab")
         item.tap()
-        Thread.sleep(forTimeInterval: 0.5)
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssert(item.isSelected, "the \(name) tab is selected after a tap")
     }
 
     /// The navigation bar's back button.

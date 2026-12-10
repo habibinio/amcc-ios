@@ -18,7 +18,7 @@ struct RootView: View {
             case .notConfigured(let message):
                 BrandBackdrop {
                     Text(message)
-                        .font(.subheadline)
+                        .font(.ui(.subheadline))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                 }
@@ -34,6 +34,9 @@ struct RootView: View {
         }
         // The navy screens get light status-bar text; the app itself is light.
         .preferredColorScheme(model.phase == .ready || model.phase == .guest ? .light : .dark)
+        // The portal's font for every word that does not set its own:
+        // list rows, toggles, form fields, buttons.
+        .font(.ui(.body))
         .task { await model.start() }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {

@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 // Small pieces every screen uses. The app is native iOS (lists, navigation,
-// system text styles that grow with the reader's text size) in the centre's
-// navy and gold.
+// text that grows with the reader's text size) in the staff portal's look:
+// its fonts, its navy and blue, its white cards on a cool grey page.
 
 /// Plan, household and payment changes are front-desk jobs with money
 /// attached; the app says so instead of offering a form.
@@ -51,7 +51,7 @@ extension View {
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
                                                     to: nil, from: nil, for: nil)
                 }
-                .font(.body.weight(.semibold))
+                .font(.ui(.body, .semibold))
             }
         }
     }
@@ -65,7 +65,7 @@ struct AudienceLabel: View {
 
     var body: some View {
         Text(audience.label)
-            .font(.caption.weight(.semibold))
+            .font(.ui(.caption, .semibold))
             .foregroundStyle(Theme.ink(for: audience))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -83,7 +83,7 @@ struct StatusPill: View {
 
     var body: some View {
         Text(text)
-            .font(.caption.weight(.semibold))
+            .font(.ui(.caption, .semibold))
             .foregroundStyle(foreground)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
@@ -114,7 +114,7 @@ struct StatusPill: View {
 struct OfflineBar: View {
     var body: some View {
         Label("No connection · showing what was saved on this phone", systemImage: "wifi.slash")
-            .font(.footnote.weight(.semibold))
+            .font(.ui(.footnote, .semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
@@ -131,7 +131,7 @@ struct NoteBanner: View {
 
     var body: some View {
         Label(text, systemImage: systemImage)
-            .font(.footnote)
+            .font(.ui(.footnote))
             .foregroundStyle(Theme.inkSoft)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -156,7 +156,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.body.weight(.semibold))
+                .font(.ui(.body, .semibold))
                 .foregroundStyle(text)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 24)
@@ -178,7 +178,7 @@ struct SecondaryButtonStyle: ButtonStyle {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let fill: Color = color == nil ? (configuration.isPressed ? Theme.surface2 : Theme.card) : .clear
         return configuration.label
-            .font(.body.weight(.semibold))
+            .font(.ui(.body, .semibold))
             .foregroundStyle(color ?? Theme.action)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: 24)
@@ -218,19 +218,19 @@ struct LinkRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.body)
+                    .font(.ui(.body))
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
                 if let detail {
                     Text(detail)
-                        .font(.footnote)
+                        .font(.ui(.footnote))
                         .foregroundStyle(Theme.inkSoft)
                         .multilineTextAlignment(.leading)
                 }
             }
             Spacer(minLength: 0)
             Image(systemName: systemImage)
-                .font(.body)
+                .font(.ui(.body))
                 .foregroundStyle(Theme.action)
                 .accessibilityHidden(true)
         }
@@ -258,14 +258,15 @@ struct HomeSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
-                    .font(.title3.weight(.bold))
+                    .font(.ui(.title3, .bold))
+                    .tracking(-0.3)
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if let action {
                     Button(action: action.run) {
                         Text(action.title)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.ui(.subheadline, .semibold))
                             .foregroundStyle(Theme.action)
                             .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                             .contentShape(Rectangle())
@@ -281,7 +282,56 @@ struct HomeSection<Content: View>: View {
     }
 }
 
+// MARK: - Lists in the portal's look
+
+/// A list section's heading as the portal sets its labels: small semibold
+/// capitals, a little spaced, in the muted ink.
+struct SectionLabel<Content: View>: View {
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        content
+            .font(.ui(.caption, .semibold))
+            .tracking(0.8)
+            .textCase(.uppercase)
+            .foregroundStyle(Theme.inkSoft)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension SectionLabel where Content == Text {
+    init(_ title: String) {
+        self.content = Text(title)
+    }
+}
+
+/// The small print under a list section.
+struct SectionNote<Content: View>: View {
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        content
+            .font(.ui(.footnote))
+            .foregroundStyle(Theme.inkSoft)
+    }
+}
+
 extension View {
+    /// A list or form on the portal's cool grey page instead of Apple's
+    /// settings grey.
+    func portalList() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Theme.paper)
+    }
+
     /// The portal's card: white, rounded, with a thin grey border.
     func portalCard(cornerRadius: CGFloat = 14) -> some View {
         background(Theme.card, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -308,19 +358,19 @@ struct CalendarItemRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(item.timeRangeText)
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .font(.ui(.subheadline, .semibold).monospacedDigit())
                         .foregroundStyle(state == .on ? Theme.live : Theme.inkSoft)
                     if state == .on {
                         StatusPill(text: "On now", tone: .live)
                     }
                 }
                 Text(item.title)
-                    .font(.body.weight(.semibold))
+                    .font(.ui(.body, .semibold))
                     .foregroundStyle(state == .past ? Theme.inkFaint : Theme.ink)
                     .multilineTextAlignment(.leading)
                 if !item.detailLine.isEmpty {
                     Text(item.detailLine)
-                        .font(.subheadline)
+                        .font(.ui(.subheadline))
                         .foregroundStyle(Theme.inkSoft)
                 }
                 AudienceLabel(audience: item.audience)

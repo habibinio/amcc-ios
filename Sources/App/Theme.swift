@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 extension Color {
     /// 0xRRGGBB in sRGB.
@@ -123,19 +124,73 @@ enum Portal {
     static let onBrandSoft = Color(hex: 0xC9D4DE)
 }
 
+/// The staff portal's type (demo/amcc.html: --font-ui Instrument Sans,
+/// --font-display Merriweather 700), bundled in Resources/Fonts under the SIL
+/// Open Font License and listed under UIAppFonts in Info.plist. Every size
+/// grows with the reader's text size, as Apple's own text styles do.
 enum Fonts {
-    /// Georgia, as on the web app, scaling with the reader's text size.
-    static func serif(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
-        .custom("Georgia", size: size, relativeTo: style)
+    static let regular = "InstrumentSans-Regular"
+    static let medium = "InstrumentSans-Medium"
+    static let semibold = "InstrumentSans-SemiBold"
+    static let bold = "InstrumentSans-Bold"
+    /// Merriweather Bold: the portal's member-card name and welcome headings.
+    static let displayFace = "Merriweather-Bold"
+    /// Every bundled face (a test checks each one loads).
+    static let allFaces = [regular, medium, semibold, bold, displayFace]
+
+    /// The Instrument Sans face for a weight. The portal loads 400–700.
+    static func face(_ weight: Font.Weight) -> String {
+        switch weight {
+        case .medium: return medium
+        case .semibold: return semibold
+        case .bold, .heavy, .black: return bold
+        default: return regular
+        }
     }
 
-    /// Georgia Bold: the portal's sign-in headline (Merriweather there).
-    static func serifBold(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
-        .custom("Georgia-Bold", size: size, relativeTo: style)
+    /// Apple's size for each text style at the default text size, so the
+    /// portal's font sits exactly where the system font sat.
+    static func size(_ style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: return 34
+        case .title: return 28
+        case .title2: return 22
+        case .title3: return 20
+        case .headline, .body: return 17
+        case .callout: return 16
+        case .subheadline: return 15
+        case .footnote: return 13
+        case .caption: return 12
+        case .caption2: return 11
+        default: return 17
+        }
+    }
+
+    /// Merriweather Bold, for the few brand moments the portal gives it.
+    static func display(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
+        .custom(displayFace, size: size, relativeTo: style)
     }
 
     /// The member number is a number, not prose: even digit widths.
     static func mono(_ size: CGFloat) -> Font {
         .system(size: size, weight: .semibold, design: .monospaced)
+    }
+
+    /// The same faces for UIKit (navigation bar titles, bar buttons), scaled
+    /// with the reader's text size. Falls back to the system font if a face
+    /// is ever missing, so a title can never vanish.
+    static func uiFont(_ style: UIFont.TextStyle, size: CGFloat, face: String) -> UIFont {
+        let base = UIFont(name: face, size: size) ?? .systemFont(ofSize: size)
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
+    }
+}
+
+extension Font {
+    /// The portal's Instrument Sans at a text style's size and weight:
+    /// `.font(.ui(.body, .semibold))` where the app used `.body.weight(.semibold)`.
+    /// A headline is semibold, as Apple's is.
+    static func ui(_ style: Font.TextStyle, _ weight: Font.Weight = .regular) -> Font {
+        let resolved: Font.Weight = (style == .headline && weight == .regular) ? .semibold : weight
+        return .custom(Fonts.face(resolved), size: Fonts.size(style), relativeTo: style)
     }
 }

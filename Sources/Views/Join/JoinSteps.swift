@@ -19,11 +19,11 @@ struct DOBField: View {
                 .autocorrectionDisabled()
             if let dob = person?.dob, let age = SignupRules.age(dob, today: join.today) {
                 Text("\(DateText.longDay(dob)) · \(age) years old")
-                    .font(.footnote)
+                    .font(.ui(.footnote))
                     .foregroundStyle(Theme.inkSoft)
             } else if !typed.isEmpty {
                 Text("Type it as month/day/year, for example 3/14/1988.")
-                    .font(.footnote)
+                    .font(.ui(.footnote))
                     .foregroundStyle(Theme.live)
             }
         }
@@ -55,11 +55,11 @@ struct JoinYouStep: View {
                 .textContentType(.familyName)
             DOBField(join: join, key: join.holder.key)
             GenderPicker(gender: $join.form.people[0].gender)
-        } header: {
+        } header: { SectionLabel {
             Text("You")
-        } footer: {
+        } } footer: { SectionNote {
             Text("You are the account holder: the person who pays. You must be \(join.minAge) or older.")
-        }
+        } }
 
         Section {
             TextField("Phone", text: $join.form.phone)
@@ -72,15 +72,15 @@ struct JoinYouStep: View {
                 .autocorrectionDisabled()
             TextField("Home address (optional)", text: $join.form.address, axis: .vertical)
                 .textContentType(.fullStreetAddress)
-        } header: {
+        } header: { SectionLabel {
             Text("How we reach you")
-        }
+        } }
 
-        Section("Emergency contact (optional)") {
+        Section {
             TextField("Name", text: $join.form.emergencyName)
             TextField("Their phone", text: $join.form.emergencyPhone)
                 .keyboardType(.phonePad)
-        }
+        } header: { SectionLabel("Emergency contact (optional)") }
     }
 }
 
@@ -95,9 +95,9 @@ struct JoinFamilyStep: View {
             Section {
                 Text("Just you for now.")
                     .foregroundStyle(Theme.inkSoft)
-            } footer: {
+            } footer: { SectionNote {
                 Text("Add your family on the same membership. Children and teens join only this way.")
-            }
+            } }
         }
         // By key, not by position: removing someone cannot leave a field
         // pointing at a place in the list that is gone.
@@ -111,14 +111,14 @@ struct JoinFamilyStep: View {
                 Button("Remove \(person.first.isEmpty ? "this person" : person.first)", role: .destructive) {
                     join.removePerson(person.key)
                 }
-            } header: {
+            } header: { SectionLabel {
                 HStack {
                     Text("Person \(position)")
                     if let age = join.age(of: person) {
                         Text("· " + SignupRules.ageLabel(age))
                     }
                 }
-            }
+            } }
         }
         if join.form.people.count < SignupRules.maxPeople {
             Section {
@@ -127,11 +127,11 @@ struct JoinFamilyStep: View {
                 } label: {
                     Label("Add a family member", systemImage: "person.badge.plus")
                 }
-            } footer: {
+            } footer: { SectionNote {
                 if !others.isEmpty {
                     Text("Children and teens join only this way. Our family plans cover up to 2 adults.")
                 }
-            }
+            } }
         }
     }
 }
@@ -180,21 +180,21 @@ struct JoinPlanStep: View {
                 } label: {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: join.form.planID == plan.id ? "checkmark.circle.fill" : "circle")
-                            .font(.title3)
+                            .font(.ui(.title3))
                             .foregroundStyle(join.form.planID == plan.id ? Theme.action : Theme.inkFaint)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(plan.name)
-                                .font(.body.weight(.semibold))
+                                .font(.ui(.body, .semibold))
                                 .foregroundStyle(.primary)
                                 .multilineTextAlignment(.leading)
                             Text(DateText.money(plan.price) + (plan.cycle == "annual" ? " a year" : " a month"))
-                                .font(.subheadline.monospacedDigit())
+                                .font(.ui(.subheadline).monospacedDigit())
                                 .foregroundStyle(.primary)
                             let extra = plan.descr + (plan.isCollege ? " · bring your student ID" : "")
                             if !extra.isEmpty {
                                 Text(extra)
-                                    .font(.footnote)
+                                    .font(.ui(.footnote))
                                     .foregroundStyle(Theme.inkSoft)
                             }
                         }
@@ -204,9 +204,9 @@ struct JoinPlanStep: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(join.form.planID == plan.id ? .isSelected : [])
             }
-        } header: {
+        } header: { SectionLabel {
             Text(join.form.people.count == 1 ? "A single membership" : "The family plan that fits \(join.form.people.count) people")
-        }
+        } }
 
         if let plan = join.chosenPlan {
             Section {
@@ -215,17 +215,17 @@ struct JoinPlanStep: View {
                     LabeledContent("One-time processing fee", value: DateText.money(plan.processingFee))
                 }
                 LabeledContent {
-                    Text(DateText.money(plan.firstPayment)).font(.body.weight(.bold))
+                    Text(DateText.money(plan.firstPayment)).font(.ui(.body, .bold))
                 } label: {
-                    Text("First payment, at the desk").font(.body.weight(.semibold))
+                    Text("First payment, at the desk").font(.ui(.body, .semibold))
                 }
-            } header: {
+            } header: { SectionLabel {
                 Text("What you pay")
-            } footer: {
+            } } footer: { SectionNote {
                 if plan.enhancementFee > 0 {
                     Text("There is also a \(DateText.money(plan.enhancementFee)) center enhancement fee once a year, on June 15.")
                 }
-            }
+            } }
         }
     }
 }
@@ -239,7 +239,7 @@ struct JoinFormsStep: View {
     var body: some View {
         Section {
             Text("These are the centre's own forms. Open each one to read it. The gym and pool waivers are needed; the media release is up to you.")
-                .font(.subheadline)
+                .font(.ui(.subheadline))
                 .foregroundStyle(Theme.inkSoft)
         }
 
@@ -250,9 +250,9 @@ struct JoinFormsStep: View {
                 get: { join.form.signing(for: holder.key).name },
                 set: { value in join.setSigning(holder.key) { $0.name = value } }))
                 .textContentType(.name)
-        } header: {
+        } header: { SectionLabel {
             Text(holder.name.isEmpty ? "You" : "You: \(holder.name)")
-        }
+        } }
 
         ForEach(Array(join.form.people.dropFirst())) { person in
             personSection(person)
@@ -273,11 +273,11 @@ struct JoinFormsStep: View {
                         Text("Legal guardian").tag("guardian")
                     }
                     docToggles(key: person.key, forName: person.first.isEmpty ? "them" : person.first)
-                } header: {
+                } header: { SectionLabel {
                     Text("\(name) · \(SignupRules.ageLabel(age))")
-                } footer: {
+                } } footer: { SectionNote {
                     Text("Under 18: you sign for them as their parent or legal guardian, with the name you typed above.")
-                }
+                } }
             } else {
                 Section {
                     Toggle("\(first) is here and signs now", isOn: Binding(
@@ -289,13 +289,13 @@ struct JoinFormsStep: View {
                             get: { join.form.signing(for: person.key).name },
                             set: { value in join.setSigning(person.key) { $0.name = value } }))
                     }
-                } header: {
+                } header: { SectionLabel {
                     Text("\(name) · 18+")
-                } footer: {
+                } } footer: { SectionNote {
                     if !join.form.signing(for: person.key).signsNow {
                         Text("Otherwise they sign their own forms at the front desk.")
                     }
-                }
+                } }
             }
         } else {
             Section {
@@ -317,10 +317,10 @@ struct JoinFormsStep: View {
                         }
                     })) {
                     Text(JoinModel.agreeText(doc.docType, for: forName))
-                        .font(.subheadline)
+                        .font(.ui(.subheadline))
                 }
                 Button("Read the \(doc.title)") { read(doc) }
-                    .font(.footnote.weight(.semibold))
+                    .font(.ui(.footnote, .semibold))
                     .buttonStyle(.borderless)
             }
             .padding(.vertical, 2)
@@ -334,32 +334,32 @@ struct JoinReviewStep: View {
     @Bindable var join: JoinModel
 
     var body: some View {
-        Section("People") {
+        Section {
             ForEach(join.form.people) { person in
                 LabeledContent(person.name, value: SignupRules.ageLabel(join.age(of: person)))
             }
-        }
+        } header: { SectionLabel("People") }
         if let plan = join.chosenPlan {
-            Section("Membership") {
+            Section {
                 LabeledContent("Plan", value: plan.name)
                 LabeledContent("First payment, at the desk", value: DateText.money(plan.firstPayment))
-            }
+            } header: { SectionLabel("Membership") }
         }
-        Section("How we reach you") {
+        Section {
             LabeledContent("Phone", value: join.form.phone)
             if !join.form.email.isEmpty { LabeledContent("Email", value: join.form.email) }
             if !join.form.address.isEmpty { LabeledContent("Address", value: join.form.address) }
             if !join.form.emergencyName.isEmpty {
                 LabeledContent("Emergency contact", value: "\(join.form.emergencyName) \(join.form.emergencyPhone)")
             }
-        }
-        Section("Signed forms") {
+        } header: { SectionLabel("How we reach you") }
+        Section {
             ForEach(SignupRules.signatures(join.form, today: join.today)) { s in
                 let person = join.form.people.first { $0.key == s.person }
                 LabeledContent(person?.name ?? s.person,
                                value: "\(s.docs.count) form\(s.docs.count == 1 ? "" : "s") · \(s.signerName)")
             }
-        }
+        } header: { SectionLabel("Signed forms") }
     }
 }
 
@@ -378,12 +378,12 @@ struct JoinDoneView: View {
                     .foregroundStyle(Theme.open)
                     .accessibilityHidden(true)
                 Text(firstName.isEmpty ? "Sent. Thank you." : "Sent. Thank you, \(firstName).")
-                    .font(.title2.weight(.bold))
+                    .font(.ui(.title2, .bold))
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 6) {
                     Text("Your sign-up code")
-                        .font(.subheadline)
+                        .font(.ui(.subheadline))
                         .foregroundStyle(Theme.inkSoft)
                     Text(receipt.label)
                         .font(.system(.largeTitle, design: .monospaced).weight(.bold))
@@ -392,7 +392,7 @@ struct JoinDoneView: View {
                         .accessibilityLabel("Your sign-up code: \(receipt.label.map { String($0) }.joined(separator: " "))")
                     if let expires = CalendarDay(iso: receipt.expires) {
                         Text("Keep it until \(DateText.longDay(expires)).")
-                            .font(.footnote)
+                            .font(.ui(.footnote))
                             .foregroundStyle(Theme.inkSoft)
                     }
                 }
@@ -404,13 +404,13 @@ struct JoinDoneView: View {
                     Label("Pay the first payment at the desk.", systemImage: "2.circle.fill")
                     Label("Pick up your fob and you are in.", systemImage: "3.circle.fill")
                 }
-                .font(.body)
+                .font(.ui(.body))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .portalCard()
 
                 Text("\(Centre.street), \(Centre.cityLine) · \(Centre.phone)")
-                    .font(.footnote)
+                    .font(.ui(.footnote))
                     .foregroundStyle(Theme.inkSoft)
                     .multilineTextAlignment(.center)
 

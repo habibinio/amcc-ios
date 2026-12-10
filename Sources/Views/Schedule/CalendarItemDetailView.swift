@@ -16,11 +16,11 @@ struct CalendarItemDetailView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(item.category == .events ? "EVENT" : (item.category == .pool ? "POOL" : "CLASS"))
-                        .font(.caption.weight(.heavy))
+                        .font(.ui(.caption, .heavy))
                         .tracking(1.4)
                         .foregroundStyle(Theme.goldInk)
                     Text(item.title)
-                        .font(.title2.weight(.bold))
+                        .font(.ui(.title2, .bold))
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
@@ -46,14 +46,14 @@ struct CalendarItemDetailView: View {
             }
 
             if !item.note.isEmpty || item.category == .pool {
-                Section("Good to know") {
+                Section {
                     if !item.note.isEmpty {
                         Text(item.note)
                     }
                     if item.category == .pool {
                         Text(Hours.poolNote)
                     }
-                }
+                } header: { SectionLabel("Good to know") }
             }
 
             if item.start != nil {
@@ -63,11 +63,12 @@ struct CalendarItemDetailView: View {
                     } label: {
                         Label("Add to Calendar", systemImage: "calendar.badge.plus")
                     }
-                } footer: {
+                } footer: { SectionNote {
                     Text("Times can change. The front desk has the final word.")
-                }
+                } }
             }
         }
+        .portalList()
         .listStyle(.insetGrouped)
         .navigationTitle(item.title)
         .navigationBarTitleDisplayMode(.inline)

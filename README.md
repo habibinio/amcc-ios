@@ -208,6 +208,19 @@ Again for the rebuild (2026-11-28, staging, rolled back):
   border on `#F3F5F8`, rose/blue/grey for sisters/brothers/everyone). The
   old gold is retired as on the portal; its names now hold blues and amber.
   The sign-in page is the portal's sign-in (`SignInScreen.swift`).
+- **The type is the portal's too** (2026-12-09): Instrument Sans for every
+  word (`.font(.ui(.body, .semibold))`, Apple's sizes, grows with the
+  reader's text size) and Merriweather Bold for the brand moments the portal
+  gives it (the member's name on the card, the sign-in headline). The files
+  and their SIL Open Font License texts are in `Resources/Fonts`, listed under
+  `UIAppFonts` in `Config/Info.plist`; `FontTests` fails if one stops loading
+  (iOS would otherwise fall back to Apple's font without a word).
+- **The tab bar is a floating glass pill** (`GlassTabBar.swift`, modelled on
+  the Influence Café demo's bar): frosted white, a navy pill that glides to
+  the selected tab and follows a finger slid along the bar. Apple's tab bar
+  is hidden; VoiceOver and the UI tests see four buttons `tab-home`,
+  `tab-schedule`, `tab-news`, `tab-account`. It steps aside while the
+  keyboard is up.
 - **The calendar comes from the portal** (`classes`, `class_sessions`,
   `events`), so what staff post there shows in the app. The posted opening
   hours (who the building is open to, by day and hour) are built in, as on

@@ -48,7 +48,7 @@ struct CardScreen: View {
         if m.cardCode == nil {
             if model.showingSavedCard {
                 Text("No card number yet. When you are back online you can get one here.")
-                    .font(.subheadline)
+                    .font(.ui(.subheadline))
                     .foregroundStyle(Theme.onNavySoft)
                     .multilineTextAlignment(.center)
             } else {
@@ -67,7 +67,7 @@ struct CardScreen: View {
         } else {
             Label("Hold the screen face-down over the scanner, about a hand's width away.",
                   systemImage: "barcode.viewfinder")
-                .font(.subheadline)
+                .font(.ui(.subheadline))
                 .foregroundStyle(Theme.onNavy)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -75,7 +75,7 @@ struct CardScreen: View {
         if model.showingSavedCard {
             Label("No signal: this is your card from your last visit. It still scans.",
                   systemImage: "wifi.slash")
-                .font(.footnote)
+                .font(.ui(.footnote))
                 .foregroundStyle(Theme.onNavySoft)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -114,15 +114,15 @@ struct MemberCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("MEMBER")
-                        .font(.caption.weight(.heavy))
+                        .font(.ui(.caption, .heavy))
                         .tracking(1.6)
                         .foregroundStyle(Theme.goldLit)
                     Text(membership.name)
-                        .font(Fonts.serif(24, relativeTo: .title2))
+                        .font(Fonts.display(24, relativeTo: .title2))
                         .foregroundStyle(Theme.onNavy)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(membership.cardPlanLine)
-                        .font(.subheadline)
+                        .font(.ui(.subheadline))
                         .foregroundStyle(Theme.onNavySoft)
                 }
                 Spacer(minLength: 8)
@@ -143,11 +143,11 @@ struct MemberCard: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("MEMBER NUMBER")
-                    .font(.caption.weight(.heavy))
+                    .font(.ui(.caption, .heavy))
                     .tracking(1.6)
                     .foregroundStyle(Color(hex: 0xA6B9C9))
                 Text(membership.cardNumberText)
-                    .font(membership.cardCode == nil ? Font.title3.weight(.semibold) : Fonts.mono(numberSize))
+                    .font(membership.cardCode == nil ? Font.ui(.title3, .semibold) : Fonts.mono(numberSize))
                     .tracking(membership.cardCode == nil ? 0 : 2.6)
                     .foregroundStyle(Theme.onNavy)
                     .lineLimit(1)

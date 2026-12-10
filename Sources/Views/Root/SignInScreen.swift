@@ -94,7 +94,7 @@ struct SignInScreen: View {
                         dismiss()
                     } label: {
                         Text("Cancel")
-                            .font(.body.weight(.semibold))
+                            .font(.ui(.body, .semibold))
                             .foregroundStyle(.white)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
@@ -104,12 +104,12 @@ struct SignInScreen: View {
                 }
             }
             Text("Your community, all in one place.")
-                .font(Fonts.serifBold(30, relativeTo: .largeTitle))
+                .font(Fonts.display(30, relativeTo: .largeTitle))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 26)
             Text("Your card, the centre's calendar and its news. Sign in, or join the centre.")
-                .font(.subheadline)
+                .font(.ui(.subheadline))
                 .foregroundStyle(Portal.onBrandSoft)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
@@ -130,11 +130,11 @@ struct SignInScreen: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Sign in")
-                .font(.title.weight(.semibold))
+                .font(.ui(.title, .semibold))
                 .foregroundStyle(Portal.ink)
                 .accessibilityAddTraits(.isHeader)
             Text("Welcome back — enter your details to continue.")
-                .font(.subheadline)
+                .font(.ui(.subheadline))
                 .foregroundStyle(Portal.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
@@ -165,7 +165,7 @@ struct SignInScreen: View {
                     forgotOpen = true
                 } label: {
                     Text("Forgot password?")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ui(.subheadline, .semibold))
                         .foregroundStyle(Portal.navy)
                         .padding(.leading, 16)
                         .frame(minHeight: 44)
@@ -210,7 +210,7 @@ struct SignInScreen: View {
             .accessibilityHint("Join the centre online, then finish at the front desk")
 
             Text("New to AMCC? Join online in about five minutes, then bring photo ID to the front desk.")
-                .font(.footnote)
+                .font(.ui(.footnote))
                 .foregroundStyle(Portal.muted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -223,7 +223,7 @@ struct SignInScreen: View {
                     Task { await model.browseAsGuest() }
                 } label: {
                     Text("Look around first")
-                        .font(.body.weight(.semibold))
+                        .font(.ui(.body, .semibold))
                         .foregroundStyle(Portal.navy)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
@@ -239,7 +239,7 @@ struct SignInScreen: View {
                     createLoginOpen = true
                 } label: {
                     Text("Already a member? Make your app login")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ui(.subheadline, .semibold))
                         .foregroundStyle(Portal.navy)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -255,13 +255,13 @@ struct SignInScreen: View {
                 .accessibilityHidden(true)
             VStack(spacing: 0) {
                 Text("Need help? Call the centre, or ask at the front desk.")
-                    .font(.footnote)
+                    .font(.ui(.footnote))
                     .foregroundStyle(Portal.muted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Link(destination: Centre.phoneURL) {
                     Text(Centre.phone)
-                        .font(.footnote.weight(.semibold))
+                        .font(.ui(.footnote, .semibold))
                         .foregroundStyle(Portal.navy)
                         .frame(minWidth: 44, minHeight: 44)
                 }
@@ -362,11 +362,11 @@ struct ForgotPasswordView: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Reset your password")
-                .font(.title2.weight(.semibold))
+                .font(.ui(.title2, .semibold))
                 .foregroundStyle(Portal.ink)
                 .accessibilityAddTraits(.isHeader)
             Text("Enter the email address on your account and we'll send you a link to reset your password.")
-                .font(.subheadline)
+                .font(.ui(.subheadline))
                 .foregroundStyle(Portal.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
@@ -403,7 +403,7 @@ struct ForgotPasswordView: View {
             .padding(.top, 20)
 
             Text("The link opens the AMCC website, where you choose a new password. Then come back here and sign in with it. No email on your account? Ask at the front desk.")
-                .font(.footnote)
+                .font(.ui(.footnote))
                 .foregroundStyle(Portal.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
@@ -413,23 +413,23 @@ struct ForgotPasswordView: View {
     private func sent(_ address: String) -> some View {
         VStack(spacing: 0) {
             Image(systemName: "envelope.badge")
-                .font(.title)
+                .font(.ui(.title))
                 .foregroundStyle(Portal.green)
                 .frame(width: 64, height: 64)
                 .background(Portal.greenBg, in: Circle())
                 .accessibilityHidden(true)
             Text("Reset link sent")
-                .font(.title2.weight(.semibold))
+                .font(.ui(.title2, .semibold))
                 .foregroundStyle(Portal.ink)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 18)
             Text("If an account exists for \(address), a password reset email is on its way. Open the link, choose a new password on the AMCC website, then come back here and sign in with it.")
-                .font(.subheadline)
+                .font(.ui(.subheadline))
                 .foregroundStyle(Portal.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
             Text("Nothing in your inbox? Check your spam or junk folder, or ask at the front desk.")
-                .font(.subheadline)
+                .font(.ui(.subheadline))
                 .foregroundStyle(Portal.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
@@ -502,12 +502,12 @@ struct AuthField: View {
         let focused = focus.wrappedValue == kind
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
-                .font(.subheadline.weight(.medium))
+                .font(.ui(.subheadline, .medium))
                 .foregroundStyle(Portal.text)
                 .accessibilityHidden(true)
             HStack(spacing: 10) {
                 Image(systemName: systemImage)
-                    .font(.body)
+                    .font(.ui(.body))
                     .foregroundStyle(focused ? Portal.navy : Portal.light)
                     .frame(width: iconWidth)
                     .accessibilityHidden(true)
@@ -518,7 +518,7 @@ struct AuthField: View {
                         focus.wrappedValue = kind
                     } label: {
                         Image(systemName: revealed ? "eye.slash" : "eye")
-                            .font(.body)
+                            .font(.ui(.body))
                             .foregroundStyle(Portal.light)
                             .frame(width: max(44, eyeSize), height: max(44, eyeSize))
                             .contentShape(Rectangle())
@@ -550,7 +550,7 @@ struct AuthField: View {
                 TextField(label, text: $text, prompt: Text(prompt).foregroundColor(Portal.light))
             }
         }
-        .font(.body)
+        .font(.ui(.body))
         .foregroundStyle(Portal.ink)
         .tint(Portal.navy)
         .textContentType(contentType)
@@ -579,7 +579,7 @@ struct AuthErrorBanner: View {
             Text(text)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.subheadline.weight(.medium))
+        .font(.ui(.subheadline, .medium))
         .foregroundStyle(Portal.red)
         .padding(.vertical, 10)
         .padding(.horizontal, 13)
@@ -594,7 +594,7 @@ struct AuthOrDivider: View {
         HStack(spacing: 12) {
             Rectangle().fill(Portal.border).frame(height: 1)
             Text("or")
-                .font(.footnote.weight(.medium))
+                .font(.ui(.footnote, .medium))
                 .foregroundStyle(Portal.light)
             Rectangle().fill(Portal.border).frame(height: 1)
         }
@@ -614,7 +614,7 @@ struct PortalButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.body.weight(.semibold))
+                .font(.ui(.body, .semibold))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 24)
@@ -631,7 +631,7 @@ struct PortalButtonStyle: ButtonStyle {
 struct PortalOutlineButtonStyle: ButtonStyle {
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         configuration.label
-            .font(.body.weight(.semibold))
+            .font(.ui(.body, .semibold))
             .foregroundStyle(Portal.navy)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: 24)
@@ -659,11 +659,11 @@ struct AuthFooter: View {
                 VStack(spacing: 0) { links }
             }
             Text(verbatim: "© \(Self.year) \(Centre.name)")
-                .font(.caption)
+                .font(.ui(.caption))
                 .foregroundStyle(Portal.muted)
                 .multilineTextAlignment(.center)
             Text(AppVersion.line)
-                .font(.caption)
+                .font(.ui(.caption))
                 .foregroundStyle(Portal.muted)
                 .multilineTextAlignment(.center)
         }
@@ -684,7 +684,7 @@ struct AuthFooter: View {
             page = OpenPage(target)
         } label: {
             Text(short)
-                .font(.footnote)
+                .font(.ui(.footnote))
                 .foregroundStyle(Portal.muted)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())

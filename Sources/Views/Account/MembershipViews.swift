@@ -21,20 +21,21 @@ struct MembershipView: View {
                     LabeledContent("Status", value: MembershipSnapshot.capitalised(m.status.isEmpty ? "unknown" : m.status))
                 }
 
-                Section("Payments") {
+                Section {
                     LabeledContent("Balance", value: m.paymentTitle)
                     HStack {
                         Text("Standing")
                         Spacer()
                         StatusPill(text: m.standing, tone: m.isPaidUp ? .good : .warning)
                     }
-                }
+                } header: { SectionLabel("Payments") }
             }
             Section {
-            } footer: {
+            } footer: { SectionNote {
                 Text(DeskTopic.note + " Payments are made at the front desk too.")
-            }
+            } }
         }
+        .portalList()
         .listStyle(.insetGrouped)
         .navigationTitle("Plan and payments")
         .navigationBarTitleDisplayMode(.inline)
@@ -57,19 +58,20 @@ struct HouseholdView: View {
                         personRow(name: person.name,
                                   detail: MembershipSnapshot.capitalised(person.status), tag: nil)
                     }
-                } header: {
+                } header: { SectionLabel {
                     if let count = m.householdCountText {
                         Text("On this card · \(count)")
                     }
-                } footer: {
+                } } footer: { SectionNote {
                     if let add = m.addPersonRow {
                         Text("\(add.title): \(add.detail). " + DeskTopic.note)
                     } else {
                         Text(DeskTopic.note)
                     }
-                }
+                } }
             }
         }
+        .portalList()
         .listStyle(.insetGrouped)
         .navigationTitle("Household")
         .navigationBarTitleDisplayMode(.inline)
@@ -79,18 +81,18 @@ struct HouseholdView: View {
     private func personRow(name: String, detail: String, tag: String?) -> some View {
         HStack(spacing: 12) {
             Text(String(name.prefix(1)))
-                .font(.headline)
+                .font(.ui(.headline))
                 .foregroundStyle(tag == nil ? Theme.brothers : Theme.goldLit)
                 .frame(width: 38, height: 38)
                 .background(tag == nil ? Theme.brothersWash : Theme.deep, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(name).font(.body.weight(.semibold))
+                    Text(name).font(.ui(.body, .semibold))
                     if let tag { StatusPill(text: tag, tone: .warning) }
                 }
                 if !detail.isEmpty {
-                    Text(detail).font(.subheadline).foregroundStyle(Theme.inkSoft)
+                    Text(detail).font(.ui(.subheadline)).foregroundStyle(Theme.inkSoft)
                 }
             }
         }
@@ -116,14 +118,14 @@ struct VisitsView: View {
                 }
             case .failed:
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Your visits could not be loaded.").font(.body.weight(.semibold))
+                    Text("Your visits could not be loaded.").font(.ui(.body, .semibold))
                     Button("Try again") { Task { await load() } }
                         .buttonStyle(.borderless)
                 }
             case .loaded:
                 if visits.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("No visits yet.").font(.body.weight(.semibold))
+                        Text("No visits yet.").font(.ui(.body, .semibold))
                         Text("Each time the front desk scans your card, the visit shows here.")
                             .foregroundStyle(Theme.inkSoft)
                     }
@@ -133,24 +135,25 @@ struct VisitsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack {
                                     Text(visit.day.map { DateText.visitDay($0, today: today) } ?? "")
-                                        .font(.body.weight(.semibold))
+                                        .font(.ui(.body, .semibold))
                                     Spacer()
                                     Text(visit.timeText)
-                                        .font(.body.monospacedDigit())
+                                        .font(.ui(.body).monospacedDigit())
                                         .foregroundStyle(Theme.inkSoft)
                                 }
                                 Text(visit.methodText)
-                                    .font(.subheadline)
+                                    .font(.ui(.subheadline))
                                     .foregroundStyle(Theme.inkSoft)
                             }
                             .accessibilityElement(children: .combine)
                         }
-                    } header: {
+                    } header: { SectionLabel {
                         Text(visits.count == 1 ? "Your last visit" : "Your last \(visits.count) visits")
-                    }
+                    } }
                 }
             }
         }
+        .portalList()
         .listStyle(.insetGrouped)
         .navigationTitle("Your visits")
         .navigationBarTitleDisplayMode(.inline)

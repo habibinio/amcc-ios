@@ -72,7 +72,7 @@ struct DeleteAccountView: View {
     @ViewBuilder
     private var explanation: some View {
         Text("This asks the centre to delete your AMCC account: your app login and the membership record linked to it.")
-            .font(.body)
+            .font(.ui(.body))
             .foregroundStyle(Theme.ink)
             .fixedSize(horizontal: false, vertical: true)
 
@@ -88,7 +88,7 @@ struct DeleteAccountView: View {
             page = OpenPage(.privacy)
         } label: {
             Text("Read the Privacy Policy")
-                .font(.subheadline.weight(.semibold))
+                .font(.ui(.subheadline, .semibold))
                 .underline()
                 .foregroundStyle(Theme.action)
                 .frame(minHeight: 44)
@@ -165,19 +165,20 @@ struct DeleteAccountView: View {
             .padding(.top, 8)
 
         Text(already ? "You have already asked" : "Request sent")
-            .font(Fonts.serif(23, relativeTo: .title2))
+            .font(.ui(.title2, .bold))
+            .tracking(-0.3)
             .foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
             .padding(.top, 12)
 
         Text(sentText(when: when, already: already))
-            .font(.body)
+            .font(.ui(.body))
             .foregroundStyle(Theme.inkSoft)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 8)
 
         Text("Changed your mind? Contact the centre before then: \(Centre.phone) or \(Centre.email).")
-            .font(.subheadline)
+            .font(.ui(.subheadline))
             .foregroundStyle(Theme.inkFaint)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 12)
@@ -206,8 +207,8 @@ private struct DeleteHeading: View {
 
     var body: some View {
         Text(text)
-            .font(Fonts.serif(14.5, relativeTo: .headline))
-            .tracking(2.1)
+            .font(.ui(.footnote, .bold))
+            .tracking(1.2)
             .textCase(.uppercase)
             .foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
@@ -229,7 +230,7 @@ private struct DeleteBullet: View {
                 .foregroundStyle(Theme.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.subheadline)
+        .font(.ui(.subheadline))
     }
 }
 
@@ -239,7 +240,7 @@ private struct ProblemNote: View {
 
     var body: some View {
         Text(text)
-            .font(.subheadline)
+            .font(.ui(.subheadline))
             .foregroundStyle(Theme.ink)
             .fixedSize(horizontal: false, vertical: true)
             .padding(12)

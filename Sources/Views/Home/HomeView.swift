@@ -78,10 +78,11 @@ struct HomeView: View {
                 MarkTile(size: 40, corner: 11)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Centre.name)
-                        .font(.footnote.weight(.semibold))
+                        .font(.ui(.footnote, .semibold))
                         .foregroundStyle(Theme.inkSoft)
                     Text(model.isMember && firstName != nil ? "\(greeting), \(firstName!)" : greeting)
-                        .font(.title2.weight(.bold))
+                        .font(.ui(.title2, .bold))
+                        .tracking(-0.4)
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -90,7 +91,7 @@ struct HomeView: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
                     Text(DateText.longDate(now))
-                        .font(.subheadline)
+                        .font(.ui(.subheadline))
                         .foregroundStyle(Theme.inkSoft)
                         .lineLimit(1)
                     StatusPill(text: status.text, tone: status.isOpen ? .good : .neutral)
@@ -98,14 +99,14 @@ struct HomeView: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(DateText.longDate(now))
-                        .font(.subheadline)
+                        .font(.ui(.subheadline))
                         .foregroundStyle(Theme.inkSoft)
                     StatusPill(text: status.text, tone: status.isOpen ? .good : .neutral)
                 }
             }
             if let who = status.who {
                 Text(who + " now")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.ui(.subheadline, .semibold))
                     .foregroundStyle(who.hasPrefix("Sisters") ? Theme.sisters : Theme.brothers)
             }
         }
@@ -118,7 +119,7 @@ struct HomeView: View {
         return HomeSection("On now and next", action: (title: "Schedule", run: { openTab(.schedule) })) {
             if items.isEmpty {
                 Text(emptyTodayText(clock: clock))
-                    .font(.subheadline)
+                    .font(.ui(.subheadline))
                     .foregroundStyle(Theme.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -155,15 +156,15 @@ struct HomeView: View {
                 NavigationLink(value: first) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(NoticeText.kicker(first, today: today))
-                            .font(.caption.weight(.semibold))
+                            .font(.ui(.caption, .semibold))
                             .foregroundStyle(first.kind == .urgent ? Theme.live : Theme.goldInk)
                         Text(first.title)
-                            .font(.body.weight(.semibold))
+                            .font(.ui(.body, .semibold))
                             .foregroundStyle(.primary)
                             .multilineTextAlignment(.leading)
                         if !first.body.isEmpty {
                             Text(first.body)
-                                .font(.subheadline)
+                                .font(.ui(.subheadline))
                                 .foregroundStyle(Theme.inkSoft)
                                 .lineLimit(3)
                                 .multilineTextAlignment(.leading)
@@ -182,18 +183,18 @@ struct HomeView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(m.membershipLead)
-                        .font(.body.weight(.semibold))
+                        .font(.ui(.body, .semibold))
                         .foregroundStyle(.primary)
                     if let renewal = m.renewalText(today: today) {
                         Text(renewal.prefix(1).uppercased() + renewal.dropFirst())
-                            .font(.subheadline)
+                            .font(.ui(.subheadline))
                             .foregroundStyle(Theme.inkSoft)
                     }
                 }
                 Spacer(minLength: 8)
                 StatusPill(text: m.standing, tone: m.isPaidUp ? .good : .warning)
                 Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
+                    .font(.ui(.footnote, .semibold))
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
             }
@@ -208,11 +209,11 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Today's hours")
-                        .font(.body.weight(.semibold))
+                        .font(.ui(.body, .semibold))
                         .foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
+                        .font(.ui(.footnote, .semibold))
                         .foregroundStyle(.tertiary)
                         .accessibilityHidden(true)
                 }
@@ -222,10 +223,10 @@ struct HomeView: View {
                         Spacer()
                         Text(block.whoText).foregroundStyle(Theme.inkSoft)
                     }
-                    .font(.subheadline)
+                    .font(.ui(.subheadline))
                 }
                 Text("Address, phone, all the hours and the centre's policies")
-                    .font(.footnote)
+                    .font(.ui(.footnote))
                     .foregroundStyle(Theme.inkSoft)
             }
             .padding(16)
@@ -250,19 +251,19 @@ struct CheckInPanel: View {
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("YOUR CARD")
-                        .font(.caption.weight(.heavy))
+                        .font(.ui(.caption, .heavy))
                         .tracking(1.6)
                         .foregroundStyle(Theme.goldLit)
                     Text(membership.name)
-                        .font(Fonts.serif(20, relativeTo: .title3))
+                        .font(Fonts.display(20, relativeTo: .title3))
                         .foregroundStyle(Theme.onNavy)
                         .multilineTextAlignment(.leading)
                     Text(membership.cardCode == nil ? "No card number yet" : "Member \(membership.cardNumberText)")
-                        .font(.subheadline.monospacedDigit())
+                        .font(.ui(.subheadline).monospacedDigit())
                         .foregroundStyle(Theme.onNavySoft)
                     Label(membership.cardCode == nil ? "Get my card number" : "Show it at the desk",
                           systemImage: membership.cardCode == nil ? "plus.circle" : "qrcode.viewfinder")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ui(.subheadline, .semibold))
                         .foregroundStyle(Theme.deep)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -288,7 +289,7 @@ struct CheckInPanel: View {
             .overlay(alignment: .bottomLeading) {
                 if saved {
                     Label("Saved on this phone", systemImage: "wifi.slash")
-                        .font(.caption.weight(.semibold))
+                        .font(.ui(.caption, .semibold))
                         .foregroundStyle(Theme.onNavySoft)
                         .padding(.leading, 18)
                         .padding(.bottom, 8)
@@ -309,11 +310,11 @@ struct JoinPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Not a member yet?")
-                .font(Fonts.serif(20, relativeTo: .title3))
+                .font(Fonts.display(20, relativeTo: .title3))
                 .foregroundStyle(Theme.onNavy)
                 .accessibilityAddTraits(.isHeader)
             Text("Join online in about five minutes, then bring photo ID to the front desk. You pay at the desk on your first visit.")
-                .font(.subheadline)
+                .font(.ui(.subheadline))
                 .foregroundStyle(Theme.onNavySoft)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Become a member", action: join)

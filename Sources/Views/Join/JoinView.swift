@@ -90,7 +90,7 @@ struct JoinView: View {
                 Section {
                     Label(problem, systemImage: "exclamationmark.circle.fill")
                         .foregroundStyle(Theme.live)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.ui(.subheadline, .semibold))
                 }
             }
 
@@ -116,13 +116,14 @@ struct JoinView: View {
                         .buttonStyle(SecondaryButtonStyle())
                         .disabled(join.sending)
                 }
-            } footer: {
+            } footer: { SectionNote {
                 Text("Sending this does not make an account or take any money. You pay at the front desk on your first visit.")
                     .padding(.top, 6)
-            }
+            } }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
         }
+        .portalList()
         .scrollDismissesKeyboard(.interactively)
         .keyboardDoneButton()
         .onChange(of: join.problem) { _, problem in
@@ -138,10 +139,10 @@ struct StepHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Step \(step.rawValue + 1) of \(JoinModel.Step.allCases.count)")
-                .font(.footnote.weight(.semibold))
+                .font(.ui(.footnote, .semibold))
                 .foregroundStyle(Theme.inkSoft)
             Text(step.title)
-                .font(.title2.weight(.bold))
+                .font(.ui(.title2, .bold))
                 .foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             ProgressView(value: Double(step.rawValue + 1), total: Double(JoinModel.Step.allCases.count))

@@ -15,14 +15,14 @@ struct NotLinkedView: View {
         BrandBackdrop {
             VStack(spacing: 12) {
                 Text("You're signed in, but this login isn't linked to a membership yet.")
-                    .font(.headline)
+                    .font(.ui(.headline))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(model.features.selfLogin
                      ? "Link it yourself with your member number, or ask the front desk."
                      : "Please ask the front desk to link it. Then tap Check again.")
-                    .font(.subheadline)
+                    .font(.ui(.subheadline))
                     .foregroundStyle(Theme.splashSoft)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -54,7 +54,7 @@ struct NotLinkedView: View {
                     deleteOpen = true
                 } label: {
                     Text("Delete this login")
-                        .font(.footnote.weight(.semibold))
+                        .font(.ui(.footnote, .semibold))
                         .underline()
                         .foregroundStyle(Theme.splashSoft)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -85,7 +85,7 @@ struct LoadFailedView: View {
         BrandBackdrop {
             VStack(spacing: 12) {
                 Text(message)
-                    .font(.headline)
+                    .font(.ui(.headline))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

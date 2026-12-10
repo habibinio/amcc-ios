@@ -12,15 +12,15 @@ struct AboutView: View {
                 HStack(spacing: 14) {
                     MarkTile(size: 52, corner: 13)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(Centre.name).font(.headline)
-                        Text(Centre.place).font(.subheadline).foregroundStyle(Theme.inkSoft)
+                        Text(Centre.name).font(.ui(.headline))
+                        Text(Centre.place).font(.ui(.subheadline)).foregroundStyle(Theme.inkSoft)
                     }
                 }
                 .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
             }
 
-            Section("Contact") {
+            Section {
                 Link(destination: Centre.mapsURL) {
                     LinkRow(title: Centre.street, detail: Centre.cityLine, systemImage: "map")
                 }
@@ -33,33 +33,33 @@ struct AboutView: View {
                     LinkRow(title: Centre.email, detail: "Email", systemImage: "envelope")
                 }
                 .accessibilityHint("Writes an email to the centre")
-            }
+            } header: { SectionLabel("Contact") }
 
             Section {
                 ForEach(0..<7, id: \.self) { offset in
                     let weekday = (clock.weekday + offset) % 7
                     VStack(alignment: .leading, spacing: 4) {
                         Text(offset == 0 ? "\(DateText.dayNames[weekday]) (today)" : DateText.dayNames[weekday])
-                            .font(.body.weight(.semibold))
+                            .font(.ui(.body, .semibold))
                         ForEach(Hours.blocks(weekday: weekday), id: \.self) { block in
                             HStack {
                                 Text(block.text).monospacedDigit()
                                 Spacer()
                                 Text(block.whoText).foregroundStyle(Theme.inkSoft)
                             }
-                            .font(.subheadline)
+                            .font(.ui(.subheadline))
                         }
                     }
                     .padding(.vertical, 2)
                     .accessibilityElement(children: .combine)
                 }
-            } header: {
+            } header: { SectionLabel {
                 Text("Opening hours")
-            } footer: {
+            } } footer: { SectionNote {
                 Text(Hours.poolNote + " Holiday hours can differ; the News tab has any changes.")
-            }
+            } }
 
-            Section("Help and policies") {
+            Section {
                 ForEach(WebPage.allCases) { target in
                     Button {
                         page = OpenPage(target)
@@ -69,8 +69,9 @@ struct AboutView: View {
                     .accessibilityAddTraits(.isLink)
                     .accessibilityHint("Opens the page on the centre's website")
                 }
-            }
+            } header: { SectionLabel("Help and policies") }
         }
+        .portalList()
         .listStyle(.insetGrouped)
         .navigationTitle("The centre")
         .navigationBarTitleDisplayMode(.inline)

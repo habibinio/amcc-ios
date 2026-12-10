@@ -20,7 +20,7 @@ struct CreateLoginView: View {
                 if checkEmail {
                     Section {
                         Label("Check your email", systemImage: "envelope.badge")
-                            .font(.headline)
+                            .font(.ui(.headline))
                         Text("We sent a link to \(email). Open it on this phone to confirm, then sign in with your new password and link your membership.")
                     }
                     Section {
@@ -37,11 +37,11 @@ struct CreateLoginView: View {
                             .textContentType(.newPassword)
                         SecureField("Type it again", text: $confirm)
                             .textContentType(.newPassword)
-                    } header: {
+                    } header: { SectionLabel {
                         Text("Your login")
-                    } footer: {
+                    } } footer: { SectionNote {
                         Text("Use the email the centre has on file for you, so your membership can be linked. At least 8 characters for the password.")
-                    }
+                    } }
 
                     if let error {
                         Section {
@@ -55,7 +55,7 @@ struct CreateLoginView: View {
                         } label: {
                             HStack {
                                 Spacer()
-                                if working { ProgressView() } else { Text("Make my login").font(.body.weight(.semibold)) }
+                                if working { ProgressView() } else { Text("Make my login").font(.ui(.body, .semibold)) }
                                 Spacer()
                             }
                         }
@@ -63,6 +63,7 @@ struct CreateLoginView: View {
                     }
                 }
             }
+            .portalList()
             .keyboardDoneButton()
             .navigationTitle("Make your app login")
             .navigationBarTitleDisplayMode(.inline)
@@ -117,9 +118,9 @@ struct LinkMembershipView: View {
                         .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)
                     DatePicker("Date of birth", selection: $dob, in: ...Date(), displayedComponents: .date)
-                } footer: {
+                } footer: { SectionNote {
                     Text("Your member number is on your card or fob. The email you signed in with has to be the one the centre has on file.")
-                }
+                } }
                 if let error {
                     Section { Text(error).foregroundStyle(Theme.live) }
                 }
@@ -129,13 +130,14 @@ struct LinkMembershipView: View {
                     } label: {
                         HStack {
                             Spacer()
-                            if working { ProgressView() } else { Text("Link my membership").font(.body.weight(.semibold)) }
+                            if working { ProgressView() } else { Text("Link my membership").font(.ui(.body, .semibold)) }
                             Spacer()
                         }
                     }
                     .disabled(working)
                 }
             }
+            .portalList()
             .keyboardDoneButton()
             .navigationTitle("Link my membership")
             .navigationBarTitleDisplayMode(.inline)

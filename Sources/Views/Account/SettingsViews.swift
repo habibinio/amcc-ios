@@ -22,7 +22,7 @@ struct ContactDetailsView: View {
                 }
             case .failed:
                 Section {
-                    Text("Your details could not be loaded.").font(.body.weight(.semibold))
+                    Text("Your details could not be loaded.").font(.ui(.body, .semibold))
                     Button("Try again") { Task { await load() } }
                 }
             case .loaded:
@@ -37,18 +37,18 @@ struct ContactDetailsView: View {
                         .keyboardType(.phonePad)
                     TextField("Home address", text: binding(\.address), axis: .vertical)
                         .textContentType(.fullStreetAddress)
-                } header: {
+                } header: { SectionLabel {
                     Text("How the centre reaches you")
-                } footer: {
+                } } footer: { SectionNote {
                     Text("This is the email the centre has on file. The email you sign in with stays the same; to change that, ask the front desk.")
-                }
+                } }
 
-                Section("Emergency contact") {
+                Section {
                     TextField("Name", text: binding(\.emergencyName))
                         .textContentType(.name)
                     TextField("Phone", text: binding(\.emergencyPhone))
                         .keyboardType(.phonePad)
-                }
+                } header: { SectionLabel("Emergency contact") }
 
                 if let message {
                     Section {
@@ -57,6 +57,7 @@ struct ContactDetailsView: View {
                 }
             }
         }
+        .portalList()
         .keyboardDoneButton()
         .navigationTitle("Contact details")
         .navigationBarTitleDisplayMode(.inline)
@@ -139,7 +140,7 @@ struct NotificationsView: View {
                 }
             case .failed:
                 Section {
-                    Text("Your choices could not be loaded.").font(.body.weight(.semibold))
+                    Text("Your choices could not be loaded.").font(.ui(.body, .semibold))
                     Button("Try again") { Task { await load() } }
                 }
             case .loaded:
@@ -159,11 +160,11 @@ struct NotificationsView: View {
                     Toggle("News, events and open days", isOn: Binding(
                         get: { prefs.marketingOK },
                         set: { value in Task { await update { $0.marketingOK = value } } }))
-                } header: {
+                } header: { SectionLabel {
                     Text("How the centre may contact you")
-                } footer: {
+                } } footer: { SectionNote {
                     Text("Texts are about your membership and the centre (closures, reminders). Message and data rates may apply. You can turn them off here at any time. News and events are separate from messages about your membership.")
-                }
+                } }
                 if saving || message != nil {
                     Section {
                         if saving {
@@ -175,6 +176,7 @@ struct NotificationsView: View {
                 }
             }
         }
+        .portalList()
         .navigationTitle("Messages from the centre")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -237,9 +239,9 @@ struct PasswordView: View {
                     .textContentType(.newPassword)
                 SecureField("Type it again", text: $confirm)
                     .textContentType(.newPassword)
-            } footer: {
+            } footer: { SectionNote {
                 Text("At least 8 characters. You stay signed in on this phone; use the new password next time you sign in.")
-            }
+            } }
             if let message {
                 Section {
                     Text(message).foregroundStyle(done ? Theme.open : Theme.live)
@@ -251,13 +253,14 @@ struct PasswordView: View {
                 } label: {
                     HStack {
                         Spacer()
-                        if saving { ProgressView() } else { Text("Change password").font(.body.weight(.semibold)) }
+                        if saving { ProgressView() } else { Text("Change password").font(.ui(.body, .semibold)) }
                         Spacer()
                     }
                 }
                 .disabled(saving || password.isEmpty)
             }
         }
+        .portalList()
         .navigationTitle("Change password")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)

@@ -7,6 +7,7 @@ struct AMCCApp: App {
     @State private var notices: NoticeReadStore
 
     init() {
+        PortalAppearance.apply()
         // Nil unless a Debug build was launched with -AMCCDemo YES.
         let demo = DemoLaunch.current
         _model = State(initialValue: AppModel(demo: demo))

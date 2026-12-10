@@ -44,7 +44,7 @@ enum SampleDataMarker {
 private struct SampleDataTag: View {
     var body: some View {
         Text("Sample data")
-            .font(.system(size: 10, weight: .heavy))
+            .font(.custom(Fonts.bold, fixedSize: 10))
             .tracking(0.8)
             .textCase(.uppercase)
             .foregroundStyle(.white)

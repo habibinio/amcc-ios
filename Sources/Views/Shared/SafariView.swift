@@ -40,7 +40,7 @@ struct PolicyLinksFooter: View {
             HStack(spacing: 22) { links }
             VStack(spacing: 2) { links }
         }
-        .font(.footnote.weight(.semibold))
+        .font(.ui(.footnote, .semibold))
         .foregroundStyle(Theme.splashSoft)
         .frame(maxWidth: .infinity)
         .webPageSheet($page)

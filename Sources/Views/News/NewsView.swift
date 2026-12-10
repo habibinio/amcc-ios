@@ -20,14 +20,14 @@ struct NewsView: View {
                         }
                     }
                     if !urgent.isEmpty {
-                        Section("Important") {
+                        Section {
                             ForEach(urgent) { row($0, today: today) }
-                        }
+                        } header: { SectionLabel("Important") }
                     }
                     if !rest.isEmpty {
-                        Section(urgent.isEmpty ? "From the centre" : "Also from the centre") {
+                        Section {
                             ForEach(rest) { row($0, today: today) }
-                        }
+                        } header: { SectionLabel(urgent.isEmpty ? "From the centre" : "Also from the centre") }
                     }
                     if model.noticesState == .failed && !current.isEmpty {
                         Section {
@@ -36,6 +36,7 @@ struct NewsView: View {
                         }
                     }
                 }
+                .portalList()
                 .listStyle(.insetGrouped)
                 .refreshable { await model.refresh() }
             }
@@ -62,14 +63,14 @@ struct NewsView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(NoticeText.kicker(notice, today: today))
-                        .font(.caption.weight(.semibold))
+                        .font(.ui(.caption, .semibold))
                         .foregroundStyle(notice.kind == .urgent ? Theme.live : Theme.goldInk)
                     Text(notice.title)
-                        .font(.body.weight(unread ? .bold : .semibold))
+                        .font(.ui(.body, unread ? .bold : .semibold))
                         .foregroundStyle(.primary)
                     if !notice.body.isEmpty {
                         Text(notice.body)
-                            .font(.subheadline)
+                            .font(.ui(.subheadline))
                             .foregroundStyle(Theme.inkSoft)
                             .lineLimit(2)
                     }
@@ -92,7 +93,7 @@ struct NewsView: View {
         case .failed:
             VStack(alignment: .leading, spacing: 8) {
                 Text("The news could not be loaded.")
-                    .font(.body.weight(.semibold))
+                    .font(.ui(.body, .semibold))
                 Text("Check your connection, then try again.")
                     .foregroundStyle(Theme.inkSoft)
                 Button("Try again") { Task { await model.loadCentre() } }
@@ -101,7 +102,7 @@ struct NewsView: View {
         case .loaded:
             VStack(alignment: .leading, spacing: 4) {
                 Text("No news right now.")
-                    .font(.body.weight(.semibold))
+                    .font(.ui(.body, .semibold))
                 Text("Announcements from the centre show here.")
                     .foregroundStyle(Theme.inkSoft)
             }
@@ -119,22 +120,23 @@ struct NoticeDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(NoticeText.kicker(notice, today: today))
-                    .font(.footnote.weight(.semibold))
+                    .font(.ui(.footnote, .semibold))
                     .foregroundStyle(notice.kind == .urgent ? Theme.live : Theme.goldInk)
                 Text(notice.title)
-                    .font(.title2.weight(.bold))
+                    .font(.ui(.title2, .bold))
+                    .tracking(-0.4)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if !notice.body.isEmpty {
                     Text(notice.body)
-                        .font(.body)
+                        .font(.ui(.body))
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
                 Text("From \(Centre.name)")
-                    .font(.footnote)
+                    .font(.ui(.footnote))
                     .foregroundStyle(Theme.inkSoft)
                     .padding(.top, 8)
             }

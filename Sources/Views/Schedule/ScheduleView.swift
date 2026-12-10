@@ -37,13 +37,14 @@ struct ScheduleView: View {
                         }
                     } header: {
                         Text(DateText.dayTitle(day, today: clock.today))
-                            .font(.headline)
+                            .font(.ui(.headline))
                             .foregroundStyle(Theme.ink)
                             .textCase(nil)
-                    } footer: {
+                    } footer: { SectionNote {
                         footer(day: day)
-                    }
+                    } }
                 }
+                .portalList()
                 .listStyle(.insetGrouped)
                 .refreshable { await model.refresh() }
             }
@@ -69,7 +70,7 @@ struct ScheduleView: View {
         } else if model.calendar.isEmpty && model.calendarState == .failed {
             VStack(alignment: .leading, spacing: 8) {
                 Text("The schedule could not be loaded.")
-                    .font(.body.weight(.semibold))
+                    .font(.ui(.body, .semibold))
                 Text("Check your connection, then try again.")
                     .foregroundStyle(Theme.inkSoft)
                 Button("Try again") { Task { await model.loadCentre() } }
@@ -78,7 +79,7 @@ struct ScheduleView: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Text(filter.isActive ? "Nothing on this day for these filters." : "Nothing on the schedule this day.")
-                    .font(.body.weight(.semibold))
+                    .font(.ui(.body, .semibold))
                 if let next = Schedule.nextDayWithItems(after: day, in: model.calendar, filter: filter) {
                     Button("Next: \(DateText.dayTitle(next, today: today))") { selected = next }
                         .buttonStyle(.borderless)
@@ -119,11 +120,11 @@ struct DayStrip: View {
                         Button { choose(day) } label: {
                             VStack(spacing: 2) {
                                 Text(offset == 0 ? "Today" : String(DateText.dayNames[day.weekday].prefix(3)))
-                                    .font(.caption.weight(.semibold))
+                                    .font(.ui(.caption, .semibold))
                                 Text("\(day.day)")
-                                    .font(.title3.weight(.bold).monospacedDigit())
+                                    .font(.ui(.title3, .bold).monospacedDigit())
                                 Text(DateText.monthName(day))
-                                    .font(.caption2)
+                                    .font(.ui(.caption2))
                             }
                             .foregroundStyle(isSelected ? Color.white : Theme.ink)
                             .frame(minWidth: 54)
@@ -180,7 +181,7 @@ struct FilterBar: View {
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.ui(.subheadline, .semibold))
                 .foregroundStyle(selected ? Color.white : Theme.ink)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
