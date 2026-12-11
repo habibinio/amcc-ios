@@ -26,14 +26,15 @@
 
 name: iOS
 
-# macOS minutes count 10x on a private repo's free minutes, so pushes that
-# only change Markdown do not start a run at all.
+# macOS minutes count 10x on a private repo's free minutes, so a pull request
+# that only changes Markdown does not start a run. Pushes have no such filter:
+# a push that only moves `preview` onto commits GitHub already has carries no
+# changed files, and a path filter would then skip the run.
 on:
   push:
     # `preview` is the quick-run branch: a push there builds, unit-tests and
     # updates Appetize (see above).
     branches: [main, master, preview]
-    paths-ignore: ["**.md"]
   pull_request:
     paths-ignore: ["**.md"]
   workflow_dispatch:
