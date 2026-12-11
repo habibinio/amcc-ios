@@ -105,10 +105,12 @@ without them it stops after the checks. Its header lists the secrets.
 
 ## Screenshots and demo mode
 
-**To try a change quickly** (about 14 minutes instead of 30–40): `gh workflow
-run ios.yml --ref <branch> -f quick=true`. It builds, runs the unit tests and
-updates the Appetize app, and takes no screenshots. Keep the full photo run
-for before TestFlight or a release.
+**To try a change quickly** (about 14 minutes instead of 30–40): push it to
+the `preview` branch (`git push -f origin HEAD:preview`), or run the
+workflow with "Quick" ticked (`gh workflow run ios.yml --ref <branch> -f
+quick=true`). It builds, runs the unit tests and updates the Appetize app,
+and takes no screenshots. The push needs no GitHub sign-in beyond git
+itself. Keep the full photo run for before TestFlight or a release.
 
 The photo run happens only when asked for: GitHub → Actions → iOS → Run
 workflow, or `gh workflow run ios.yml` (add `-f small_phone=true`,

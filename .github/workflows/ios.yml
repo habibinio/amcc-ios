@@ -6,13 +6,16 @@
 # data, no network), keeps a screenshot of each, and publishes the same
 # simulator build to Appetize so the app can be tried in a browser. About
 # 30 minutes, 40 with the App Store set.
-#
-# The quick run (`-f quick=true`) is for trying a change: build, unit tests
-# and the Appetize upload only, no screenshots. About 14 minutes.
 #   screenshots        every screen on a current iPhone (+ an iPhone SE set),
 #                      large-text shots and the accessibility audit report
 #   store-screenshots  the App Store set on the largest iPhone, when asked for
 #   walkthrough-video  the tour as a screen recording, when asked for
+#
+# The quick run is for trying a change: build, unit tests and the Appetize
+# upload only, no screenshots, about 14 minutes. Two ways to start one:
+#   - push to the branch `preview` (git push -f origin HEAD:preview), which
+#     needs no GitHub sign-in beyond git itself;
+#   - Run workflow with "Quick" ticked (`gh workflow run ios.yml -f quick=true`).
 #
 # Debug builds (all of these) talk to the STAGING Supabase project
 # (Config/Debug.xcconfig); nothing here can reach production.
@@ -27,7 +30,9 @@ name: iOS
 # only change Markdown do not start a run at all.
 on:
   push:
-    branches: [main, master]
+    # `preview` is the quick-run branch: a push there builds, unit-tests and
+    # updates Appetize (see above).
+    branches: [main, master, preview]
     paths-ignore: ["**.md"]
   pull_request:
     paths-ignore: ["**.md"]
@@ -65,7 +70,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: ${{ github.event_name == 'workflow_dispatch' && (inputs.quick && 'Quick build, unit tests, Appetize' || 'Build, test, screenshots, Appetize') || 'Build and unit-test' }}
+    name: ${{ github.event_name == 'workflow_dispatch' && (inputs.quick && 'Quick build, unit tests, Appetize' || 'Build, test, screenshots, Appetize') || (github.ref == 'refs/heads/preview' && 'Quick build, unit tests, Appetize' || 'Build and unit-test') }}
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -75,8 +80,9 @@ jobs:
       PROJECT: AMCC.xcodeproj
       SCHEME: AMCC
       DERIVED_DATA: build/DerivedData
-      # True for any on-demand run (photo or quick): those upload to Appetize.
-      MANUAL_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+      # True when this run updates Appetize: an on-demand run (photo or quick)
+      # with the Appetize box ticked, or a push to the `preview` branch.
+      APPETIZE_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.appetize) || (github.event_name == 'push' && github.ref == 'refs/heads/preview') }}
       # True only for the on-demand photo run (not the quick one).
       PHOTO_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.quick }}
 
@@ -397,7 +403,7 @@ jobs:
       # screen tour: a failed screenshot does not hold back the Appetize link.
       - name: Package the simulator app for Appetize
         id: package
-        if: ${{ !cancelled() && env.MANUAL_RUN == 'true' && inputs.appetize && steps.unit.outcome == 'success' }}
+        if: ${{ !cancelled() && env.APPETIZE_RUN == 'true' && steps.unit.outcome == 'success' }}
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -436,7 +442,7 @@ jobs:
       # through the repo variable APPETIZE_PUBLIC_KEY, or else by its bundle
       # id in the account's app list.
       - name: Publish to Appetize
-        if: ${{ !cancelled() && env.MANUAL_RUN == 'true' && inputs.appetize && steps.package.outcome == 'success' }}
+        if: ${{ !cancelled() && env.APPETIZE_RUN == 'true' && steps.package.outcome == 'success' }}
         env:
           APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
           APPETIZE_PUBLIC_KEY: ${{ vars.APPETIZE_PUBLIC_KEY }}
