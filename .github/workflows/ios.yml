@@ -4,7 +4,11 @@
 # The photo run is on demand only (Actions > iOS > Run workflow, or
 # `gh workflow run ios.yml`): it also walks every screen in demo mode (sample
 # data, no network), keeps a screenshot of each, and publishes the same
-# simulator build to Appetize so the app can be tried in a browser.
+# simulator build to Appetize so the app can be tried in a browser. About
+# 30 minutes, 40 with the App Store set.
+#
+# The quick run (`-f quick=true`) is for trying a change: build, unit tests
+# and the Appetize upload only, no screenshots. About 14 minutes.
 #   screenshots        every screen on a current iPhone (+ an iPhone SE set),
 #                      large-text shots and the accessibility audit report
 #   store-screenshots  the App Store set on the largest iPhone, when asked for
@@ -29,6 +33,10 @@ on:
     paths-ignore: ["**.md"]
   workflow_dispatch:
     inputs:
+      quick:
+        description: "Quick: build, unit tests and Appetize only, no screenshots (about 14 minutes)"
+        type: boolean
+        default: false
       small_phone:
         description: "Also photograph an iPhone SE (adds about 5 minutes)"
         type: boolean
@@ -38,7 +46,7 @@ on:
         type: boolean
         default: false
       store_screens:
-        description: "Also make the App Store screenshots on the largest iPhone (adds about 5 minutes)"
+        description: "Also make the App Store screenshots on the largest iPhone (adds about 12 minutes)"
         type: boolean
         default: false
       appetize:
@@ -57,7 +65,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Build, test, screenshots, Appetize' || 'Build and unit-test' }}
+    name: ${{ github.event_name == 'workflow_dispatch' && (inputs.quick && 'Quick build, unit tests, Appetize' || 'Build, test, screenshots, Appetize') || 'Build and unit-test' }}
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -67,8 +75,10 @@ jobs:
       PROJECT: AMCC.xcodeproj
       SCHEME: AMCC
       DERIVED_DATA: build/DerivedData
-      # True only for the on-demand photo run.
-      PHOTO_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+      # True for any on-demand run (photo or quick): those upload to Appetize.
+      MANUAL_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+      # True only for the on-demand photo run (not the quick one).
+      PHOTO_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.quick }}
 
     steps:
       - name: Check out
@@ -387,7 +397,7 @@ jobs:
       # screen tour: a failed screenshot does not hold back the Appetize link.
       - name: Package the simulator app for Appetize
         id: package
-        if: ${{ !cancelled() && env.PHOTO_RUN == 'true' && inputs.appetize && steps.unit.outcome == 'success' }}
+        if: ${{ !cancelled() && env.MANUAL_RUN == 'true' && inputs.appetize && steps.unit.outcome == 'success' }}
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -426,7 +436,7 @@ jobs:
       # through the repo variable APPETIZE_PUBLIC_KEY, or else by its bundle
       # id in the account's app list.
       - name: Publish to Appetize
-        if: ${{ !cancelled() && env.PHOTO_RUN == 'true' && inputs.appetize && steps.package.outcome == 'success' }}
+        if: ${{ !cancelled() && env.MANUAL_RUN == 'true' && inputs.appetize && steps.package.outcome == 'success' }}
         env:
           APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
           APPETIZE_PUBLIC_KEY: ${{ vars.APPETIZE_PUBLIC_KEY }}
