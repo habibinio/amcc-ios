@@ -426,6 +426,9 @@ jobs:
           fi
 
           unzip -q build/AMCC-simulator.zip -d build/appetize-check
+          # The unit tests may leave the simulator shut down, and a quick run
+          # has no screen tour to boot it: boot it if needed and wait.
+          xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/appetize-check/AMCC.app
           xcrun simctl launch "$UDID" org.amcc.member -AMCCDemo YES
           sleep 5
